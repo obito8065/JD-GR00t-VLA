@@ -947,13 +947,29 @@ class RealmanRightArm(BaseDataConfig):
             # StateActionSinCosTransform(apply_to=self.state_keys),
             StateActionTransform(
                 apply_to=self.state_keys,
-                normalization_modes={key: "min_max" for key in self.state_keys},
+                normalization_modes={
+                    "state.arm_right_position_state": "mean_std",
+                    "state.arm_right_axangle_state": "mean_std",
+                    "state.hand_right_pose_state": "mean_std",
+                },
+                # TODO: lerobot rm data存储的轴角的标准化参数,无需用欧拉角训练
+                # rotation_tf={
+                #     "state.arm_right_axangle_state": "axangle_to_euler",
+                # }
             ),
             # action transforms
             StateActionToTensor(apply_to=self.action_keys),
             StateActionTransform(
                 apply_to=self.action_keys,
-                normalization_modes={key: "min_max" for key in self.action_keys},
+                normalization_modes={
+                    "action.arm_right_position_action": "mean_std",
+                    "action.arm_right_axangle_action": "mean_std",
+                    "action.hand_right_pose_action": "mean_std",
+                },
+                # TODO: lerobot rm data存储的轴角的标准化参数,无需用欧拉角训练
+                # rotation_tf={
+                #     "action.arm_right_axangle_action": "axangle_to_euler",
+                # }
             ),
             # concat transforms
             ConcatTransform(
