@@ -25,7 +25,7 @@ from gr00t.data.embodiment_tags import EMBODIMENT_TAG_MAPPING
 from gr00t.eval.robot import RobotInferenceClient
 from gr00t.experiment.data_config import DATA_CONFIG_MAP
 from gr00t.model.policy import BasePolicy, Gr00tPolicy
-from gr00t.utils.eval import calc_mse_for_single_trajectory
+from gr00t.utils.eval import calc_mse_for_single_trajectory, calc_mse_for_rm_trajectory
 
 warnings.simplefilter("ignore", category=FutureWarning)
 
@@ -138,7 +138,7 @@ def main(args: ArgsConfig):
     all_mse = []
     for traj_id in range(args.trajs):
         print("Running trajectory:", traj_id)
-        mse = calc_mse_for_single_trajectory(
+        mse = calc_mse_for_rm_trajectory(
             policy,
             dataset,
             traj_id,

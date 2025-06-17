@@ -1,10 +1,15 @@
-# 1. Isaac-GR00T 1.5 
+# 1. Isaac-GR00T 1.5 微调
 - 睿尔曼数据微调版本
 ```bash  
 bash finetune_rm.sh 
 ```
 
-# 2. 数据格式说明
+# 2. 评测-微调模型
+```bash 
+bash eval_rm_dataset.sh 
+```
+
+# 3. 数据格式说明
 ```bash 
 数据集格式如下:
 datasets/take_cup_lerobot62$ tree -L 2
