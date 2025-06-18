@@ -211,6 +211,7 @@ def calc_mse_for_rm_trajectory(
         if step_count % action_horizon == 0:
             print("inferencing at step: ", step_count)
             action_chunk = policy.get_action(data_point)
+            # print(action_chunk)
             for j in range(action_horizon):
                 # NOTE: concat_pred_action = action[f"action.{modality_keys[0]}"][j]
                 # the np.atleast_1d is to ensure the action is a 1D array, handle where single value is returned

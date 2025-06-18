@@ -14,6 +14,9 @@ from gr00t.utils.eval import calc_mse_for_single_trajectory, calc_mse_for_rm_tra
 
 from gr00t.inference.connect_with_grpc import interact_with_grpc
 from transforms3d.euler import quat2axangle, euler2quat
+from transforms3d.quaternions import mat2quat
+from transforms3d.axangles import axangle2mat
+
 
 warnings.simplefilter("ignore", category=FutureWarning)
 
@@ -106,8 +109,15 @@ def pred_to_realman(raw_action):
     action_rotation_delta = np.asarray(
         raw_action["rotation_delta"], dtype=np.float64
     )
-    roll, pitch, yaw = action_rotation_delta
-    action["quaternion"] = euler2quat(roll, pitch, yaw)
+
+    # 轴角->四元数
+    angle = np.linalg.norm(action_rotation_delta)
+    axis = action_rotation_delta / (angle + 1e-6)
+    action["quaternion"] = mat2quat(axangle2mat(axis, angle))
+
+    # 欧拉->四元数
+    # roll, pitch, yaw = action_rotation_delta
+    # action["quaternion"] = euler2quat(roll, pitch, yaw)
 
     action["gripper"] = raw_action["open_gripper"].astype(int)
     return action
@@ -151,9 +161,12 @@ def main(args: ArgsConfig):
         data_point = obs_to_datapoint(image, obs, args.prompt)
 
         for step_count in range(args.steps):
-
+            # import ipdb; ipdb.set_trace()
             print("inferencing at step: ", step_count)
             raw_action_chunk = policy.get_action(data_point)
+
+            # print(raw_action_chunk)
+
             """
             un-normalized actions:
             'action.arm_right_position_action':  (16, 3)
@@ -163,6 +176,9 @@ def main(args: ArgsConfig):
             assert args.action_horizon > 0
             obs_origin = None
             for j in range(args.action_horizon):
+                # if step_count > 0 and j < 4:
+                #     # action chunk process
+                #     continue
                 raw_action = {
                     "world_vector": np.array(raw_action_chunk['action.arm_right_position_action'][j]),
                     "rotation_delta": np.array(raw_action_chunk['action.arm_right_axangle_action'][j]),
@@ -184,6 +200,7 @@ def main(args: ArgsConfig):
                         simulate=True,
                     )
                 else:
+                    # import ipdb; ipdb.set_trace()
                     obs_origin = interact.single_step_pub_action(
                         action=action,
                         camera_name=args.obs_camera_name
