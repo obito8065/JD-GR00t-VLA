@@ -39,7 +39,7 @@ class ArgsConfig:
     data_config: Literal[tuple(DATA_CONFIG_MAP.keys())] = "fourier_gr1_arms_only"
     """Data config to use."""
 
-    steps: int = 150
+    steps: int = 15
     """Number of steps to evaluate."""
 
     trajs: int = 1
@@ -90,7 +90,7 @@ def obs_to_datapoint(image, obs, prompt):
     data_point["video.cam_head_left"] = image['image_head_left'][None, ...]
     data_point["state.arm_right_position_state"] = obs['right_arm_pose'][None, :3]
 
-    # 四元数转轴角
+    ############### 四元数转轴角 ################
     eef_pos = obs['right_arm_pose']
     rot_quat = [eef_pos[6], eef_pos[3], eef_pos[4], eef_pos[5]]
     rot_axisangle = quat2axangle(rot_quat)

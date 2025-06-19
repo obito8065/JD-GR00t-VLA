@@ -161,6 +161,7 @@ def main(config: ArgsConfig):
                 transforms=transforms,
                 embodiment_tag=embodiment_tag,
                 video_backend=config.video_backend,
+                check_stats=False,
             )
             single_datasets.append(dataset)
 

@@ -47,6 +47,8 @@ from .schema import (
 )
 from .transform import ComposedModalityTransform
 
+from tqdm import tqdm
+
 LE_ROBOT_MODALITY_FILENAME = "meta/modality.json"
 LE_ROBOT_EPISODE_FILENAME = "meta/episodes.jsonl"
 LE_ROBOT_TASKS_FILENAME = "meta/tasks.jsonl"
@@ -109,6 +111,7 @@ class LeRobotSingleDataset(Dataset):
         video_backend: str = "decord",
         video_backend_kwargs: dict | None = None,
         transforms: ComposedModalityTransform | None = None,
+        check_stats: bool = False,
     ):
         """
         Initialize the dataset.
@@ -162,6 +165,45 @@ class LeRobotSingleDataset(Dataset):
 
         # Check if the dataset is valid
         self._check_integrity()
+
+        # if check_stats:
+        #     # 检查是否存在stats
+        #     self.check_stats()
+
+    def get_feature_stats(self, array: np.ndarray, axis: tuple, keepdims: bool) -> dict[str, np.ndarray]:
+        return {
+            "min": np.min(array, axis=axis, keepdims=keepdims),
+            "max": np.max(array, axis=axis, keepdims=keepdims),
+            "mean": np.mean(array, axis=axis, keepdims=keepdims),
+            "std": np.std(array, axis=axis, keepdims=keepdims),
+            "count": np.array([len(array)]),
+        }
+
+    def check_stats(self):
+        stats_dict = {}
+        keys = []
+        traj_ids = self.trajectory_ids.tolist()
+        for trajectory_id in tqdm(traj_ids, desc="Processing data", unit="item"):
+            curr_traj_data = self.get_trajectory_data(trajectory_id)
+
+            if trajectory_id == 0:
+                keys = curr_traj_data.columns.tolist()
+                for key in keys:
+                    stats_dict[key] = []
+
+            for key in curr_traj_data.columns:
+                data_array: np.ndarray = np.stack(curr_traj_data[key])
+                stats_dict[key].append(data_array)
+
+        ep_stats = {}
+        for key in keys:
+            ep_ft_array = np.concatenate(stats_dict[key]) # ep_ft_array is already a np.ndarray
+            axes_to_reduce = 0  # compute stats over the first axis
+            keepdims = ep_ft_array.ndim == 1  # keep as np.array
+
+            ep_stats[key] = self.get_feature_stats(ep_ft_array, axis=axes_to_reduce, keepdims=keepdims)
+
+        print(f"[Dataset] Load {len(traj_ids)} trajectories from {self._dataset_name}")
 
     @property
     def dataset_path(self) -> Path:
