@@ -987,6 +987,7 @@ class LeRobotMixtureDataset(Dataset):
         """
         datasets: list[LeRobotSingleDataset] = []
         dataset_sampling_weights: list[float] = []
+
         for dataset, weight in data_mixture:
             datasets.append(dataset)
             dataset_sampling_weights.append(weight)
@@ -1107,6 +1108,11 @@ class LeRobotMixtureDataset(Dataset):
         Returns:
             int: The length of a single epoch in the mixture.
         """
+        # import ipdb; ipdb.set_trace() 
+        # --no-balance-trajectory-weights  --no-balance-dataset-weights 
+        # train dataloader length: 6680
+        # train dataset length: 427500
+        # 如果balance: train dataloader length: 3351 train dataset length: 214408
         return int(
             (self.dataset_lengths / self.dataset_sampling_weights)[
                 self.primary_dataset_indices

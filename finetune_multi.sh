@@ -1,20 +1,26 @@
 #/bin/bash
-
-NUM_GPUS=1
+# export CUDA_VISIBLE_DEVICES=0
+NUM_GPUS=8
 
 dataset_list=(
-    "/vla/users/hezeyuan/rm_lerobot/take_cup_zeyuan/"
-    "/vla/users/hezeyuan/rm_lerobot/take_cup_zhirui/"
+    "/export/intent/linzhao/code/datasets/day_5/day1/"
+    "/export/intent/linzhao/code/datasets/day_5/day2/"
+    "/export/intent/linzhao/code/datasets/day_5/day3/"
+    "/export/intent/linzhao/code/datasets/day_5/day4/"
+    "/export/intent/linzhao/code/datasets/day_5/day5/"
+    "/export/intent/linzhao/code/datasets/day_5/take_cup_62/"
 )
 
 set -x
 python scripts/gr00t_finetune.py \
 --dataset_path ${dataset_list[@]} \
---num-gpus $NUM_GPUS --batch-size 32 \
+--num-gpus $NUM_GPUS --batch-size 100 \
 --output-dir ../outputs/multi_take \
---max-steps 8000 \
+--max-steps 40000 \
 --data-config realman_rightarm \
 --video-backend torchvision_av \
---dataloader_num_workers 1 \
+--dataloader_num_workers 8 \
 --base_model_path ../GR00T-N1.5-3B \
---report_to tensorboard
+--report_to tensorboard \
+--no-balance-trajectory-weights \
+--no-balance-dataset-weights
