@@ -12,15 +12,32 @@ dataset_list=(
 )
 
 set -x
+
+# realman_multiimg
+# 单图进行裁剪
 python scripts/gr00t_finetune.py \
 --dataset_path ${dataset_list[@]} \
 --num-gpus $NUM_GPUS --batch-size 100 \
 --output-dir ../outputs/multi_take \
 --max-steps 40000 \
---data-config realman_rightarm \
+--data-config realman_multiimg \
 --video-backend torchvision_av \
 --dataloader_num_workers 8 \
 --base_model_path ../GR00T-N1.5-3B \
 --report_to tensorboard \
 --no-balance-trajectory-weights \
 --no-balance-dataset-weights
+
+# 单图不更换尺寸
+#python scripts/gr00t_finetune.py \
+#--dataset_path ${dataset_list[@]} \
+#--num-gpus $NUM_GPUS --batch-size 100 \
+#--output-dir ../outputs/multi_take \
+#--max-steps 40000 \
+#--data-config realman_rightarm \
+#--video-backend torchvision_av \
+#--dataloader_num_workers 8 \
+#--base_model_path ../GR00T-N1.5-3B \
+#--report_to tensorboard \
+#--no-balance-trajectory-weights \
+#--no-balance-dataset-weights
