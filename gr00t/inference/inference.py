@@ -146,10 +146,15 @@ def main(args: ArgsConfig):
     print("Current modality config: \n", modality)
 
     running = True
+    prompt = str(args.prompt)
+
     while running:
-        key = input("||| [start model] ||| please input key: ")
-        if key == "q":
-            break
+        # key = input("||| [start model] ||| please input key: ")
+        # if key == "q":
+        #     break
+
+        import ipdb; ipdb.set_trace()
+        args.prompt = prompt
 
         interact = interact_with_grpc()
         if args.simulate:

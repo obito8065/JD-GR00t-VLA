@@ -124,6 +124,8 @@ class ArgsConfig:
     balance_trajectory_weights: bool = True
     """Used in LeRobotMixtureDataset. If True, sample trajectories within a dataset weighted by their length; otherwise, equal weighting."""
 
+    ########### 自定义参数 ##############
+    use_multi_size_img: bool = False
 
 #####################################################################################
 # main training function
