@@ -233,6 +233,9 @@ class VideoTransform(ModalityTransform):
             # cur_img_center = cur_img[cur_img.shape[0] // 4:cur_img.shape[0] * 3 // 4,
             #                  cur_img.shape[1] // 4:cur_img.shape[1] * 3 // 4, :]
 
+            if not self.training:
+                cur_img = cur_img.squeeze(0)
+
             _, _, h, w = cur_img.shape
             cur_img_crop = cur_img[..., h // 3:, w // 3:]
 
@@ -244,6 +247,8 @@ class VideoTransform(ModalityTransform):
                 cur_img_crop = white_bg
 
             # img_resized = F.interpolate(cur_img_crop, size=(h, w), mode='bilinear', align_corners=False)
+            if not self.training:
+                cur_img_crop = cur_img_crop.unsqueeze(0)
             data['video.cam_head_left'] = cur_img_crop
 
         return data

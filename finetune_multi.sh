@@ -13,13 +13,16 @@ dataset_list=(
 
 set -x
 
+# 每次实验应该修改这里的output name.
+OUT_NAME=../outputs/multi_take
+
 # realman_multiimg
 # 单图进行裁剪
 python scripts/gr00t_finetune.py \
 --dataset_path ${dataset_list[@]} \
 --num-gpus $NUM_GPUS --batch-size 100 \
---output-dir ../outputs/multi_take \
---max-steps 40000 \
+--output-dir $OUT_NAME \
+--max-steps 50000 \
 --data-config realman_multiimg \
 --video-backend torchvision_av \
 --dataloader_num_workers 8 \
@@ -29,6 +32,7 @@ python scripts/gr00t_finetune.py \
 --no-balance-dataset-weights
 
 # 单图不更换尺寸
+# 输出结果: outputs/raw_img_instr_checkpoint-40000
 #python scripts/gr00t_finetune.py \
 #--dataset_path ${dataset_list[@]} \
 #--num-gpus $NUM_GPUS --batch-size 100 \
