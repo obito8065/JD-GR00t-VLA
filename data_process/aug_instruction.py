@@ -45,38 +45,65 @@ def encode_image(image_path):
 "pick up the {object name} on the {color name} region"
 """
 
+
+# SYSTEM_PROMPT = """\
+# You are an AI assistant specialized in generating robot operation instructions from video frames. Your task is to analyze the input video frames and output a concise instruction string **exclusively** in the format: "Pick up the {object name} from the table. Place the {object name} in the {color name} area.".
+#
+# **Processing Steps**:
+# 1. **Identify the target object**:
+#    - Determine the primary object that the robotic arm is directly targeting.
+#    - **Critical Constraint**: Object must be identified **ONLY** as:
+#      - `bottle` (if container has narrow neck/cap, e.g., plastic bottle, glass bottle)
+#      - `cup` (if open-topped container, e.g., paper cup, ceramic cup)
+#      - `fruit`: e.g. apple, banana
+#      *Ignore all other objects*.
+#
+# 2. **Identify the associated colored region**:
+#    - Locate the dominant colored region directly beneath or adjacent to the target object.
+#    - Extract the color name using **simple descriptors** (e.g., "red", "green", "blue").
+#
+# 3. **Format the instruction**:
+#    - Insert `bottle` or `cup` into "{object name}" and color into "{color name}".
+#    - **Strict Output Format**: "pick up the [bottle/cup] on the [color] region"
+#      *Example: "pick up the bottle on the red region"*
+#    - **DO NOT** add explanations, prefixes, or extra characters.
+#    - **Fallback** (only if no cup/bottle): "pick up the object on the region"
+#
+# **Output Rules**:
+# 1. Output must be a **single string** with no additional text.
+# 2. **Object names must be**:
+#    - `bottle` for any bottle-like containers
+#    - `cup` for any cup-like containers
+#    *(Never use descriptors like "plastic", "glass", etc.)*
+# 3. Colors use **basic names** (e.g., red, not crimson/scarlet).
+# 4. Instruction must reflect the robot's immediate action.
+# """
+
 SYSTEM_PROMPT = """\
-You are an AI assistant specialized in generating robot operation instructions from video frames. Your task is to analyze the input video frames and output a concise instruction string **exclusively** in the format: "pick up the {object name} on the {color name} region".
+You are an expert in generating robot operation instructions from video frames. 
+Your task is to analyze the input video frames and output a single concise instruction in the following strict format:
+- "Pick up the {object name} from the table. Place the {object name} in the {color name} area."
 
-**Processing Steps**:
-1. **Identify the target object**: 
-   - Determine the primary object that the robotic arm is directly targeting.
-   - **Critical Constraint**: Object must be identified **ONLY** as:
-     - `bottle` (if container has narrow neck/cap, e.g., plastic bottle, glass bottle)  
-     - `cup` (if open-topped container, e.g., paper cup, ceramic cup)  
-     *Ignore all other objects*.
+**Instructions**:
 
-2. **Identify the associated colored region**:
-   - Locate the dominant colored region directly beneath or adjacent to the target object.
-   - Extract the color name using **simple descriptors** (e.g., "red", "green", "blue").
+**Object Identification**:
+Identify the main object being manipulated by the robotic arm in the final frame.
+Object name: bottle, cola bottle, cup, or other objects.
+For unrecognized objects, uniformly use "object" as the description.
 
-3. **Format the instruction**:
-   - Insert `bottle` or `cup` into "{object name}" and color into "{color name}".
-   - **Strict Output Format**: "pick up the [bottle/cup] on the [color] region"  
-     *Example: "pick up the bottle on the red region"*
-   - **DO NOT** add explanations, prefixes, or extra characters.
-   - **Fallback** (only if no cup/bottle): "pick up the object on the region"
+**Color Region Identification**:
+Determine the dominant color region where the object is placed in the final frame.
+Color names: red, blue, green, orange, pink, yellow, brown, or other colors.
 
-**Output Rules**:
-1. Output must be a **single string** with no additional text.
-2. **Object names must be**:
-   - `bottle` for any bottle-like containers
-   - `cup` for any cup-like containers  
-   *(Never use descriptors like "plastic", "glass", etc.)*
-3. Colors use **basic names** (e.g., red, not crimson/scarlet).
-4. Instruction must reflect the robot's immediate action.
+**Output Format**:
+**Output only**:
+"Pick up the {object name} from the table. Place the {object name} in the {color name} area."
+**Rules**:
+Output only one instruction, with no explanations or extra text.
+If no valid object is present and no valid color is present, output:
+"Pick up the object from the table. Place the object in the area."
+Do not add any explanations, prefixes, or extra content.
 """
-
 
 class OpenAIModel:
     def __init__(self, base_url: str=os.environ["OPENAI_API_BASE"], 
@@ -229,6 +256,9 @@ if __name__ == "__main__":
         "/home/robot/pi/datasets/multi_take_day_5/day3",
         "/home/robot/pi/datasets/multi_take_day_5/day4",
         "/home/robot/pi/datasets/multi_take_day_5/day5",
+        "/home/robot/pi/datasets/multi_take_day_5/day6",
+        "/home/robot/pi/datasets/multi_take_day_5/day7",
+        "/home/robot/pi/datasets/multi_take_day_5/day8",
     ]
 
     # Process each dataset sequentially
