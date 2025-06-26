@@ -14,10 +14,9 @@ dataset_list=(
 set -x
 
 # 每次实验应该修改这里的output name.
-OUT_NAME=../outputs/multi_take
+OUT_NAME=../outputs/resize_img_multi_task
 
-# realman_multiimg
-# 单图进行裁剪
+# realman_multiimg: 单图进行裁剪
 python scripts/gr00t_finetune.py \
 --dataset_path ${dataset_list[@]} \
 --num-gpus $NUM_GPUS --batch-size 100 \

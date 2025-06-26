@@ -86,6 +86,15 @@ class GR00T_N1_5(PreTrainedModel):
         self.action_dim = config.action_dim
         self.compute_dtype = config.compute_dtype
 
+    def update_action_horizon(self, action_horizon):
+        self.action_horizon = action_horizon
+        self.config.action_horizon = action_horizon
+        self.config_class.action_horizon = action_horizon
+        self.action_head.update_action_horizon(action_horizon)
+        self.base_model.config.action_horizon = action_horizon
+        self.base_model.config.action_head_cfg['action_horizon'] = action_horizon
+        print(f"\n================== Update GR00T_N1_5 action_horizon = {action_horizon} ====================\n")
+
     def validate_inputs(self, inputs):
         # NOTE -- this should be handled internally by the model
         # however, doing that will likely be breaking changes -- so we'll need to do it after the deadline

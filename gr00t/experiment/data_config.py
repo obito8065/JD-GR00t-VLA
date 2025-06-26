@@ -1007,6 +1007,9 @@ class RealmanMultiImg(BaseDataConfig):
     observation_indices = [0]
     action_indices = list(range(16))
 
+    def update_action_indices(self, action_horizon):
+        self.action_indices = list(range(action_horizon))
+
     def modality_config(self) -> dict[str, ModalityConfig]:
         video_modality = ModalityConfig(
             delta_indices=self.observation_indices,

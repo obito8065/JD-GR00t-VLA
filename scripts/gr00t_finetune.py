@@ -127,6 +127,9 @@ class ArgsConfig:
     ########### 自定义参数 ##############
     use_multi_size_img: bool = False
 
+    action_horizon: int = 16
+    """Action horizon to evaluate."""
+
 #####################################################################################
 # main training function
 #####################################################################################
@@ -139,6 +142,10 @@ def main(config: ArgsConfig):
 
     # 1.1 modality configs and transforms
     data_config_cls = DATA_CONFIG_MAP[config.data_config]
+
+    if config.data_config == "realman_multiimg":
+        data_config_cls.update_action_indices(config.action_horizon)
+
     modality_configs = data_config_cls.modality_config()
     transforms = data_config_cls.transform()
 
@@ -190,6 +197,8 @@ def main(config: ArgsConfig):
         tune_projector=config.tune_projector,  # action head's projector | True
         tune_diffusion_model=config.tune_diffusion_model,  # action head's DiT | True
     )
+
+    model.update_action_horizon(config.action_horizon)
 
     # Set the model's compute_dtype to bfloat16
     model.compute_dtype = "bfloat16"

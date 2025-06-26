@@ -212,6 +212,11 @@ class FlowmatchingActionHead(nn.Module):
         self.config = config
         self.set_trainable_parameters(config.tune_projector, config.tune_diffusion_model)
 
+    def update_action_horizon(self, action_horizon):
+        self.action_horizon = action_horizon
+        self.config.action_horizon = action_horizon
+        print(f"\n================== Update FlowmatchingActionHead action_horizon = {action_horizon} ====================\n")
+
     def set_trainable_parameters(self, tune_projector: bool, tune_diffusion_model: bool):
         self.tune_projector = tune_projector
         self.tune_diffusion_model = tune_diffusion_model

@@ -98,6 +98,7 @@ def main(args: ArgsConfig):
             embodiment_tag=args.embodiment_tag,
             denoising_steps=args.denoising_steps,
             device="cuda" if torch.cuda.is_available() else "cpu",
+            action_horizon=args.action_horizon,
         )
     else:
         policy: BasePolicy = RobotInferenceClient(host=args.host, port=args.port)
