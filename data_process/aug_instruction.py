@@ -40,6 +40,11 @@ def encode_image(image_path):
 # - Ensure the instruction reflects the scene's immediate action (e.g., robotic arm approaching an object).
 # """
 
+"""
+说明: 文本指令采用模板化的方式进行生成：
+"pick up the {object name} on the {color name} region"
+"""
+
 SYSTEM_PROMPT = """\
 You are an AI assistant specialized in generating robot operation instructions from video frames. Your task is to analyze the input video frames and output a concise instruction string **exclusively** in the format: "pick up the {object name} on the {color name} region".
 
@@ -216,6 +221,8 @@ def process_dataset(dataset_path: str, model: OpenAIModel):
 
 if __name__ == "__main__":
     model = OpenAIModel()
+
+    # 这里修改数据集路径,会对前5天抓杯子的数据进行instructions改写
     dataset_paths = [
         "/home/robot/pi/datasets/multi_take_day_5/day1",
         "/home/robot/pi/datasets/multi_take_day_5/day2",
