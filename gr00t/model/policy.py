@@ -70,7 +70,7 @@ class Gr00tPolicy(BasePolicy):
         modality_transform: ComposedModalityTransform,
         denoising_steps: Optional[int] = None,
         device: Union[int, str] = "cuda" if torch.cuda.is_available() else "cpu",
-        action_horizon: int = 16,
+        action_horizon=None,
     ):
         """
         Initialize the Gr00tPolicy.
@@ -108,7 +108,8 @@ class Gr00tPolicy(BasePolicy):
         # Load model
         self._load_model(model_path)
 
-        self.model.update_action_horizon(action_horizon)
+        if action_horizon is not None:
+            self.model.update_action_horizon(action_horizon)
 
         # Load transforms
         self._load_metadata(self.model_path / "experiment_cfg")

@@ -147,6 +147,7 @@ def main(args: ArgsConfig):
 
     running = True
     prompt = str(args.prompt)
+    steps = args.steps
 
     while running:
         # key = input("||| [start model] ||| please input key: ")
@@ -155,6 +156,7 @@ def main(args: ArgsConfig):
 
         import ipdb; ipdb.set_trace()
         args.prompt = prompt
+        args.steps = steps
 
         interact = interact_with_grpc()
         if args.simulate:
@@ -181,9 +183,9 @@ def main(args: ArgsConfig):
             assert args.action_horizon > 0
             obs_origin = None
             for j in range(args.action_horizon):
-                # if step_count > 0 and j < 4:
-                #     # action chunk process
-                #     continue
+                if j < 2:
+                    # action chunk process
+                    continue
                 raw_action = {
                     "world_vector": np.array(raw_action_chunk['action.arm_right_position_action'][j]),
                     "rotation_delta": np.array(raw_action_chunk['action.arm_right_axangle_action'][j]),
