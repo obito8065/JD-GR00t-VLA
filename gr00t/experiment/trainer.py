@@ -144,7 +144,7 @@ class DualBrainTrainer(transformers.Trainer):
                 raise ValueError(
                     f"No valid checkpoint found in output directory ({self.args.output_dir})"
                 )
-
+        print(f"resume_from_checkpoint: {resume_from_checkpoint}")
         if resume_from_checkpoint is not None:
             # In case of repeating the find_executable_batch_size, set `self._train_batch_size` properly
             self.state = TrainerState.load_from_json(
