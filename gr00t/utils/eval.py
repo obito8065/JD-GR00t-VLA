@@ -15,6 +15,7 @@
 
 import matplotlib.pyplot as plt
 import numpy as np
+from datetime import datetime
 
 from gr00t.data.dataset import LeRobotSingleDataset
 from gr00t.model.policy import BasePolicy
@@ -124,7 +125,9 @@ def calc_mse_for_single_trajectory(
             ax.legend()
 
         plt.tight_layout()
-        plt.show()
+        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+        plt.savefig(f"plot_{traj_id}_{timestamp}.png")
+        # plt.show()
 
     return mse
 
@@ -167,7 +170,9 @@ def plot_dim(
         ax.legend()
 
     plt.tight_layout()
-    plt.show()
+    timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+    plt.savefig(f"../outputs/outs/plot_{traj_id}_{timestamp}.png")
+    # plt.show()
 
 
 def calc_mse_for_rm_trajectory(
