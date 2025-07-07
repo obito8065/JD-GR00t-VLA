@@ -72,6 +72,10 @@ class ArgsConfig:
 
     prompt: str = "Take the cup"
 
+    ########### qwen2.5-vl ##############
+    backbone_type: str = None
+    """VLM backbone. [eagle, qwen2_5_vl]"""
+
 
 def obs_to_datapoint(image, obs, prompt):
     """
@@ -137,6 +141,7 @@ def main(args: ArgsConfig):
             embodiment_tag=args.embodiment_tag,
             denoising_steps=args.denoising_steps,
             device="cuda" if torch.cuda.is_available() else "cpu",
+            backbone_type=args.backbone_type,
         )
     else:
         policy: BasePolicy = RobotInferenceClient(host=args.host, port=args.port)

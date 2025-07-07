@@ -1,6 +1,7 @@
 torch==2.5.1
 torchvision==0.20.1
 transformers==4.51.3
+qwen-vl-utils==0.0.11 # 增加qwen依赖项
 
 absl-py==2.3.0
 accelerate==1.2.1
