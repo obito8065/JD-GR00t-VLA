@@ -71,6 +71,7 @@ class Gr00tPolicy(BasePolicy):
         denoising_steps: Optional[int] = None,
         device: Union[int, str] = "cuda" if torch.cuda.is_available() else "cpu",
         action_horizon=None,
+        backbone_type=None,
     ):
         """
         Initialize the Gr00tPolicy.
@@ -106,7 +107,7 @@ class Gr00tPolicy(BasePolicy):
             self.embodiment_tag = embodiment_tag
 
         # Load model
-        self._load_model(model_path)
+        self._load_model(model_path, backbone_type=backbone_type)
 
         if action_horizon is not None:
             self.model.update_action_horizon(action_horizon)
@@ -233,8 +234,8 @@ class Gr00tPolicy(BasePolicy):
                 return False
         return True
 
-    def _load_model(self, model_path):
-        model = GR00T_N1_5.from_pretrained(model_path, torch_dtype=COMPUTE_DTYPE)
+    def _load_model(self, model_path, backbone_type=None):
+        model = GR00T_N1_5.from_pretrained(model_path, backbone_type=backbone_type, torch_dtype=COMPUTE_DTYPE)
         model.eval()  # Set model to eval mode
         model.to(device=self.device)  # type: ignore
 

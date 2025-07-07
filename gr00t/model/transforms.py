@@ -203,7 +203,11 @@ class GR00TTransform(InvertibleModalityTransform):
                 eagle_conversation, tokenize=False, add_generation_prompt=True
             )
         ]
-        image_inputs, video_inputs = self.eagle_processor.process_vision_info(eagle_conversation)
+
+        # TODO
+        # image_inputs, video_inputs = self.eagle_processor.process_vision_info(eagle_conversation)
+        from qwen_vl_utils import process_vision_info
+        image_inputs, video_inputs = process_vision_info(eagle_conversation)
         eagle_content = {
             "image_inputs": image_inputs,
             "video_inputs": video_inputs,

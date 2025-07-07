@@ -82,6 +82,10 @@ class ArgsConfig:
     denoising_steps: int = 4
     """Number of denoising steps to use."""
 
+    ########### qwen2.5-vl ##############
+    backbone_type: str = None
+    """VLM backbone. [eagle, qwen2_5_vl]"""
+
 
 def main(args: ArgsConfig):
     data_config = DATA_CONFIG_MAP[args.data_config]
@@ -98,6 +102,7 @@ def main(args: ArgsConfig):
             embodiment_tag=args.embodiment_tag,
             denoising_steps=args.denoising_steps,
             device="cuda" if torch.cuda.is_available() else "cpu",
+            backbone_type=args.backbone_type,
             # action_horizon=args.action_horizon,
         )
     else:

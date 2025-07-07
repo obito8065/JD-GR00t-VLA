@@ -29,13 +29,13 @@ set -x
 # 每次实验应该修改这里的output name.
 OUT_NAME=../outputs/resize_img_chunk50
 
-OUT_NAME=../outputs/resize_img_chunk32_70000_day8
+OUT_NAME=outputs/resize_img_chunk32_70000_day8-layer_-1
 
 # realman_multiimg: 单图进行裁剪
 # 增大chunk size
 python scripts/gr00t_finetune.py \
 --dataset_path ${dataset_list[@]} \
---num-gpus $NUM_GPUS --batch-size 100 \
+--num-gpus $NUM_GPUS --batch-size 256 \
 --output-dir $OUT_NAME \
 --max-steps 70000 \
 --data-config realman_multiimg \
@@ -46,7 +46,9 @@ python scripts/gr00t_finetune.py \
 --no-balance-trajectory-weights \
 --no-balance-dataset-weights \
 --action_horizon 32 \
---save_steps 2000 # \
+--backbone_type qwen2_5_vl \
+--backbone_model_name_or_path ../Qwen2.5-VL-3B-Instruct \
+--save_steps 500 # \
 # --resume
 
 # 单图不更换尺寸

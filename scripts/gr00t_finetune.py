@@ -130,6 +130,17 @@ class ArgsConfig:
     action_horizon: int = 16
     """Action horizon to evaluate."""
 
+    ########### qwen2.5-vl ##############
+    backbone_type: str = None
+    """VLM backbone. [eagle, qwen2_5_vl]"""
+
+    backbone_model_name_or_path: str = None
+    """Model name or path for VLM backbone."""
+
+    select_layer: int = -1
+    """Layer index for VLM feature."""
+
+
 #####################################################################################
 # main training function
 #####################################################################################
@@ -196,7 +207,17 @@ def main(config: ArgsConfig):
         tune_visual=config.tune_visual,  # backbone's vision tower | False
         tune_projector=config.tune_projector,  # action head's projector | True
         tune_diffusion_model=config.tune_diffusion_model,  # action head's DiT | True
+        backbone_type=config.backbone_type,  # backbone type, currently only support qwen2_5_vl, eagle2
+        backbone_model_name_or_path="../Qwen2.5-VL-3B-Instruct"
     )
+    
+    if config.backbone_type and config.backbone_model_name_or_path:
+        model.update_backbone(
+            backbone_model_name_or_path="../Qwen2.5-VL-3B-Instruct",
+            tune_llm=config.tune_llm,
+            tune_visual=config.tune_visual,
+            select_layer=config.select_layer,  # select_layer=1 means we will use the first layer of the backbone
+        )
 
     model.update_action_horizon(config.action_horizon)
 
@@ -294,9 +315,9 @@ if __name__ == "__main__":
         else:
             # Multi-GPU mode - use torchrun
             script_path = Path(__file__).absolute()
-            # Remove any existing CUDA_VISIBLE_DEVICES from environment
-            if "CUDA_VISIBLE_DEVICES" in os.environ:
-                del os.environ["CUDA_VISIBLE_DEVICES"]
+            # # Remove any existing CUDA_VISIBLE_DEVICES from environment
+            # if "CUDA_VISIBLE_DEVICES" in os.environ:
+            #     del os.environ["CUDA_VISIBLE_DEVICES"]
 
             # Use subprocess.run instead of os.system
             cmd = [

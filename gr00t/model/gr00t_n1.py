@@ -28,7 +28,7 @@ from .action_head.flow_matching_action_head import (
     FlowmatchingActionHead,
     FlowmatchingActionHeadConfig,
 )
-from .backbone import EagleBackbone
+from .backbone import EagleBackbone, Qwen2_5_VL_Backbone
 
 BACKBONE_FEATURE_KEY = "backbone_features"
 ACTION_KEY = "action_pred"
@@ -71,21 +71,43 @@ class GR00T_N1_5(PreTrainedModel):
         self,
         config: GR00T_N1_5_Config,
         local_model_path: str,
+        backbone_type: str = "eagle",
+        backbone_model_name_or_path: str = None,
     ):
         assert isinstance(config.backbone_cfg, dict)
         assert isinstance(config.action_head_cfg, dict)
 
         super().__init__(config)
         self.local_model_path = local_model_path
-
-        self.backbone = EagleBackbone(**config.backbone_cfg)
+        
+        if isinstance(backbone_type, str) and "qwen" in backbone_type.lower():
+            if not "model_name_or_path" in config.backbone_cfg:
+                config.backbone_cfg["model_name_or_path"] = backbone_model_name_or_path
+            self.backbone = Qwen2_5_VL_Backbone(**config.backbone_cfg)
+            if "eagle_path" in self.config.backbone_cfg:
+                del self.config.backbone_cfg["eagle_path"]
+        else:
+            self.backbone = EagleBackbone(**config.backbone_cfg)
         action_head_cfg = FlowmatchingActionHeadConfig(**config.action_head_cfg)
         self.action_head = FlowmatchingActionHead(action_head_cfg)
 
         self.action_horizon = config.action_horizon
         self.action_dim = config.action_dim
         self.compute_dtype = config.compute_dtype
-
+    
+    def update_backbone(self, backbone_model_name_or_path, tune_llm=False, tune_visual=False, select_layer=12):
+        del self.backbone
+        self.backbone = Qwen2_5_VL_Backbone(
+            model_name_or_path=backbone_model_name_or_path,
+            tune_llm=tune_llm,
+            tune_visual=tune_visual,
+            select_layer=select_layer,
+        )
+        self.config.backbone_cfg["model_name_or_path"] = backbone_model_name_or_path
+        if "eagle_path" in self.config.backbone_cfg:
+            del self.config.backbone_cfg["eagle_path"]
+        self.config.backbone_cfg["select_layer"] = self.backbone.select_layer
+        
     def update_action_horizon(self, action_horizon):
         self.action_horizon = action_horizon
         self.config.action_horizon = action_horizon

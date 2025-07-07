@@ -21,10 +21,11 @@ from transformers.feature_extraction_utils import BatchFeature
 
 import gr00t
 
-DEFAULT_EAGLE_PATH = os.path.join(
-    os.path.dirname(gr00t.__file__), "model", "backbone", "eagle2_hg_model"
-)
-
+# TODO
+# DEFAULT_EAGLE_PATH = os.path.join(
+#     os.path.dirname(gr00t.__file__), "model", "backbone", "eagle2_hg_model"
+# )
+DEFAULT_EAGLE_PATH = "../Qwen2.5-VL-3B-Instruct"
 
 class EagleBackbone(nn.Module):
 
@@ -47,7 +48,10 @@ class EagleBackbone(nn.Module):
         super().__init__()
         assert not reproject_vision, "Reproject vision is not implemented here, set to False"
 
-        config = AutoConfig.from_pretrained(DEFAULT_EAGLE_PATH, trust_remote_code=True)
+        # config = AutoConfig.from_pretrained(DEFAULT_EAGLE_PATH, trust_remote_code=True)
+        config = AutoConfig.from_pretrained(os.path.join(
+            os.path.dirname(gr00t.__file__), "model", "backbone", "eagle2_hg_model"
+        ), trust_remote_code=True)
         self.eagle_model = AutoModel.from_config(config, trust_remote_code=True)
 
         if project_to_dim is not None:
