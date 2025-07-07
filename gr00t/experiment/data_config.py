@@ -1045,6 +1045,7 @@ class RealmanMultiImg(BaseDataConfig):
             # video transforms
             VideoToTensor(
                 apply_to=self.video_keys,
+                # 将图像进行放大并裁剪
                 use_multi_size_img=True,
             ),
             # VideoCrop(apply_to=self.video_keys, scale=0.95),

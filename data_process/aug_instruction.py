@@ -82,7 +82,7 @@ def encode_image(image_path):
 SYSTEM_PROMPT = """\
 You are an expert in generating robot operation instructions from video frames. 
 Your task is to analyze the input video frames and output a single concise instruction in the following strict format:
-- "Pick up the {object name} from the table. Place the {object name} in the {color name} area."
+- "Pick up the {object name} and place it in the {color name} area."
 
 **Instructions**:
 
@@ -97,11 +97,11 @@ Color names: red, blue, green, orange, pink, yellow, brown, or other colors.
 
 **Output Format**:
 **Output only**:
-"Pick up the {object name} from the table. Place the {object name} in the {color name} area."
+"Pick up the {object name} and place it in the {color name} area."
 **Rules**:
 Output only one instruction, with no explanations or extra text.
-If no valid object is present and no valid color is present, output:
-"Pick up the object from the table. Place the object in the area."
+If no valid object is present is present, output:
+"Pick up the object and place it in the {color name} area."
 Do not add any explanations, prefixes, or extra content.
 """
 
@@ -178,7 +178,7 @@ def process_video(video_file: Path, model: OpenAIModel) -> Dict[str, Any]:
     base64_images = []
 
     if frame_count > 0:
-        indices = sorted(set([0, frame_count - 1])) # frame_count // 3, 2 * frame_count // 3,
+        indices = sorted(set([0, frame_count // 2, frame_count - 1])) # frame_count // 3, 2 * frame_count // 3,
 
         for idx in indices:
             video_capture.set(cv2.CAP_PROP_POS_FRAMES, idx)
@@ -251,14 +251,16 @@ if __name__ == "__main__":
 
     # 这里修改数据集路径,会对前5天抓杯子的数据进行instructions改写
     dataset_paths = [
-        "/home/robot/pi/datasets/multi_take_day_5/day1",
-        "/home/robot/pi/datasets/multi_take_day_5/day2",
-        "/home/robot/pi/datasets/multi_take_day_5/day3",
-        "/home/robot/pi/datasets/multi_take_day_5/day4",
-        "/home/robot/pi/datasets/multi_take_day_5/day5",
-        "/home/robot/pi/datasets/multi_take_day_5/day6",
-        "/home/robot/pi/datasets/multi_take_day_5/day7",
-        "/home/robot/pi/datasets/multi_take_day_5/day8",
+        "/home/robot/pi/datasets/rm_lerobot/day1",
+        "/home/robot/pi/datasets/rm_lerobot/day2",
+        "/home/robot/pi/datasets/rm_lerobot/day3",
+        "/home/robot/pi/datasets/rm_lerobot/day4",
+        "/home/robot/pi/datasets/rm_lerobot/day5",
+        "/home/robot/pi/datasets/rm_lerobot/day6",
+        "/home/robot/pi/datasets/rm_lerobot/day7",
+        "/home/robot/pi/datasets/rm_lerobot/day8",
+        "/home/robot/pi/datasets/rm_lerobot/day9",
+        "/home/robot/pi/datasets/rm_lerobot/day10",
     ]
 
     # Process each dataset sequentially
