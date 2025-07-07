@@ -1,6 +1,6 @@
 #!/bin/bash
-export CUDA_VISIBLE_DEVICES=0
-NUM_GPUS=1
+# export CUDA_VISIBLE_DEVICES=0
+NUM_GPUS=8
 
 dataset_list=(
     "/export/intent/linzhao/code/datasets/rm_lerobot/day1/"
@@ -24,12 +24,12 @@ OUT_NAME=../outputs/raw_ft_day10
 python scripts/gr00t_finetune.py \
 --dataset_path ${dataset_list[@]} \
 --num-gpus $NUM_GPUS \
---batch-size 2 \
+--batch-size 200 \
 --output-dir $OUT_NAME \
---max-steps 100000 \
+--max-steps 50000 \
 --data-config realman_rightarm \
 --video-backend torchvision_av \
---dataloader_num_workers 1 \
+--dataloader_num_workers 16 \
 --base_model_path ../GR00T-N1.5-3B \
 --report_to tensorboard \
 --no-balance-trajectory-weights \
