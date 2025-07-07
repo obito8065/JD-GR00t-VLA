@@ -130,6 +130,8 @@ class ArgsConfig:
     action_horizon: int = 16
     """Action horizon to evaluate."""
 
+    ddp_find_unused_parameters: bool = False
+
 #####################################################################################
 # main training function
 #####################################################################################
@@ -213,6 +215,10 @@ def main(config: ArgsConfig):
             action_head_only=not config.lora_full_model,
         )
 
+    # 检查模型的训练参数和冻住参数
+    from scripts.train_utils import info_model
+    info_model(model)
+
     # 2.1 modify training args
     training_args = TrainingArguments(
         output_dir=config.output_dir,
@@ -245,7 +251,7 @@ def main(config: ArgsConfig):
         report_to=config.report_to,
         seed=42,
         do_eval=False,
-        ddp_find_unused_parameters=False,
+        ddp_find_unused_parameters=config.ddp_find_unused_parameters,
         ddp_bucket_cap_mb=100,
         torch_compile_mode=None,
     )
