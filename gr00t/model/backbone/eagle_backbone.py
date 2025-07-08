@@ -48,7 +48,18 @@ class EagleBackbone(nn.Module):
         assert not reproject_vision, "Reproject vision is not implemented here, set to False"
 
         config = AutoConfig.from_pretrained(DEFAULT_EAGLE_PATH, trust_remote_code=True)
+
+        """
+        TORCH_DISTRIBUTED_DEBUG=DETAIL bash ft_vlm_flow.sh
+        issue:
+        Parameters which did not receive grad for rank 7: backbone.eagle_model.xxx (vision_model)
+        Parameter indices which did not receive grad for rank 7: xxx
+        """
+        config.vision_config.vision_use_head = False
+        
         self.eagle_model = AutoModel.from_config(config, trust_remote_code=True)
+
+        self.eagle_model.language_model.lm_head = torch.nn.Identity()
 
         if project_to_dim is not None:
             self.eagle_linear = torch.nn.Linear(2048, project_to_dim)

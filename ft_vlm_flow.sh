@@ -29,7 +29,9 @@ python scripts/gr00t_finetune.py \
 --no-balance-dataset-weights \
 --action_horizon 16 \
 --save_steps 5000 \
---tune_visual # \ --tune_llm \
+--tune-visual --tune-llm 
+
+# \
 # --ddp_find_unused_parameters 
 
 
