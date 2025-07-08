@@ -29,10 +29,10 @@ python scripts/gr00t_finetune.py \
 --no-balance-dataset-weights \
 --action_horizon 16 \
 --save_steps 5000 \
---tune-visual --tune-llm 
+--tune-visual --tune-llm
 
 # \
-# --ddp_find_unused_parameters 
+# --ddp_find_unused_parameters
 
 
 # realman_rightarm只支持action_horizon=16
