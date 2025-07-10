@@ -183,7 +183,7 @@ def main(args: ArgsConfig):
             assert args.action_horizon > 0
             obs_origin = None
             for j in range(args.action_horizon):
-                if j < 2:
+                if j < 1:
                     # action chunk process
                     continue
                 raw_action = {

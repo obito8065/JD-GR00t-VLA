@@ -3,13 +3,18 @@ set -x
 source /home/jd/miniconda3/bin/activate groot
 
 export PYTHONPATH=$(pwd):$PYTHONPATH
-MODEL_PATH=/mnt2/finetune_models/zhaolin/groot/multi_take_checkpoint-40000 # /mnt2/finetune_models/zhaolin/checkpoint-43000
+
+# 解冻VLM,训练day10
+MODEL_PATH=/mnt2/finetune_models/zhaolin/groot/ft_vlm_flow_day10_3w
+
+# VLM能力下降,位置泛化性提高
+# /mnt2/finetune_models/zhaolin/groot/ft_vlm_flow_day10_7w
 
 python gr00t/inference/inference.py --plot \
 --embodiment-tag new_embodiment \
 --data-config realman_rightarm \
 --model_path $MODEL_PATH \
---prompt "Place the cup onto the green coaster." \
---modality_keys arm_right_position_action arm_right_axangle_action hand_right_pose_action
-
-# "Take the cup and raise it" \
+--prompt "Pick up the cup and place it in the red area." \
+--modality_keys arm_right_position_action arm_right_axangle_action hand_right_pose_action \
+--steps 15 \
+--action_horizon 16
