@@ -115,6 +115,7 @@ class LeRobotSingleDataset(Dataset):
         video_backend_kwargs: dict | None = None,
         transforms: ComposedModalityTransform | None = None,
         check_stats: bool = False,
+        instr_use_episode_index: bool = True,
     ):
         """
         Initialize the dataset.
@@ -168,6 +169,8 @@ class LeRobotSingleDataset(Dataset):
 
         # Check if the dataset is valid
         self._check_integrity()
+
+        self.instr_use_episode_index = instr_use_episode_index
 
         # if check_stats:
         #     # 检查是否存在stats
@@ -488,9 +491,15 @@ class LeRobotSingleDataset(Dataset):
 
     def _get_tasks(self) -> pd.DataFrame:
         """Get the tasks for the dataset."""
-        tasks_path = self.dataset_path / LE_ROBOT_TASKS_FILENAME
-        with open(tasks_path, "r") as f:
-            tasks = [json.loads(line) for line in f]
+        try:
+            tasks_path = self.dataset_path / LE_ROBOT_TASKS_FILENAME
+            with open(tasks_path, "r") as f:
+                tasks = [json.loads(line) for line in f]
+        except Exception as e:
+            tasks_path = self.dataset_path / "meta/tasks.jsonl"
+            print(f"process tasks error: {e}, read {tasks_path} instead")
+            with open(tasks_path, "r") as f:
+                tasks = [json.loads(line) for line in f]
         df = pd.DataFrame(tasks)
         return df.set_index("task_index")
 
@@ -585,7 +594,8 @@ class LeRobotSingleDataset(Dataset):
         """Get the data for a trajectory."""
         if self.curr_traj_id == trajectory_id and self.curr_traj_data is not None:
             # 增加文本多样性
-            self.curr_traj_data.task_index = self.curr_traj_data.episode_index
+            if self.instr_use_episode_index:
+                self.curr_traj_data.task_index = self.curr_traj_data.episode_index
             return self.curr_traj_data
         else:
             chunk_index = self.get_episode_chunk(trajectory_id)
@@ -595,7 +605,8 @@ class LeRobotSingleDataset(Dataset):
             assert parquet_path.exists(), f"Parquet file not found at {parquet_path}"
             # 增加文本多样性
             curr_traj_data = pd.read_parquet(parquet_path)
-            curr_traj_data.task_index = curr_traj_data.episode_index
+            if self.instr_use_episode_index:
+                curr_traj_data.task_index = curr_traj_data.episode_index
             return curr_traj_data
 
     def get_trajectory_index(self, trajectory_id: int) -> int:

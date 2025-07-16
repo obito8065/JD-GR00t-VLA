@@ -1,0 +1,29 @@
+#!/bin/bash
+# export CUDA_VISIBLE_DEVICES=0
+NUM_GPUS=8
+SOURCE_PATH=$(pwd)
+export PYTHONPATH=$SOURCE_PATH:$PYTHONPATH
+
+dataset_list=(
+    "/vla/users/zhaolin/datasets/libero/lerobot_libero/libero_10_no_noops/"
+)
+
+set -x
+
+OUT_NAME=../outputs/ft_flow_libero_long
+python scripts/gr00t_finetune.py \
+--dataset_path ${dataset_list[@]} \
+--num-gpus $NUM_GPUS \
+--batch-size 40 \
+--output-dir $OUT_NAME \
+--max-steps 40000 \
+--data-config libero_spatial \
+--video-backend torchvision_av \
+--dataloader_num_workers 8 \
+--base_model_path ../GR00T-N1.5-3B \
+--report_to tensorboard \
+--no-balance-trajectory-weights \
+--no-balance-dataset-weights \
+--action_horizon 16 \
+--save_steps 5000 \
+--no-instr-use-episode-index

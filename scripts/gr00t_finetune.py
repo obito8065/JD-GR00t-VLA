@@ -132,6 +132,9 @@ class ArgsConfig:
 
     ddp_find_unused_parameters: bool = False
 
+    # raw gr00t code: instr_use_episode_index=False
+    instr_use_episode_index: bool = True # tasks.jsonl use episode index, otherwise task index
+
 #####################################################################################
 # main training function
 #####################################################################################
@@ -159,6 +162,8 @@ def main(config: ArgsConfig):
             transforms=transforms,
             embodiment_tag=embodiment_tag,  # This will override the dataset's embodiment tag to "new_embodiment"
             video_backend=config.video_backend,
+            check_stats=False,
+            instr_use_episode_index=config.instr_use_episode_index,
         )
     else:
         single_datasets = []
@@ -173,6 +178,7 @@ def main(config: ArgsConfig):
                 embodiment_tag=embodiment_tag,
                 video_backend=config.video_backend,
                 check_stats=False,
+                instr_use_episode_index=config.instr_use_episode_index,
             )
             single_datasets.append(dataset)
 
