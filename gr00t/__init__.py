@@ -12,3 +12,13 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+
+print(f"""
+==================================================================
+                    !!! [Important] !!!
+        本代码依赖于 zhaolin 的 groot 环境
+        如需使用GR00T, 请单独拷贝环境并安装, 避免代码库使用有误
+        # pip list | grep gr00t
+        # gr00t 1.1.0 /vla/users/zhaolin/Isaac-GR00T
+==================================================================
+""")

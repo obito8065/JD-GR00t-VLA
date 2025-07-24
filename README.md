@@ -1,3 +1,4 @@
+- **Libero评测脚本**: `/vla/users/zhaolin/env/libero_sim/README.md`
 
 
 # 1. Isaac-GR00T 1.5 微调
