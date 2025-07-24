@@ -1,3 +1,10 @@
+- issus: gr00t 微调 libero 出现RAM OOM
+  - https://github.com/NVIDIA/Isaac-GR00T/issues/119 
+    - `I use decord as video backend seem solve the problem`
+  - https://github.com/NVIDIA/Isaac-GR00T/issues/154 
+    - `pip install -U av`
+
+
 # 传输指令
 ```bash 
 # 传输模型至4090
