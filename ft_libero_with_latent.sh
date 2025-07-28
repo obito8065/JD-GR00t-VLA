@@ -14,7 +14,8 @@ set -x
 ##################################################################
 ########################## Only Ego Image #######################
 ##################################################################
-OUT_NAME=../outputs/ft_flow_libero_long_llm_single
+OUT_NAME=../outputs/ft_flow_libero_long_llm_single_with_latent
+mkdir -p $OUT_NAME
 python scripts/gr00t_finetune.py \
 --dataset_path ${dataset_list[@]} \
 --num-gpus $NUM_GPUS \
