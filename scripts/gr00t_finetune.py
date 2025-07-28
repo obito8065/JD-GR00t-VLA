@@ -106,7 +106,7 @@ class ArgsConfig:
     dataloader_num_workers: int = 8
     """Number of workers for data loading."""
 
-    report_to: Literal["wandb", "tensorboard"] = "wandb"
+    report_to: Literal["wandb", "tensorboard"] = "none"
     """Where to report training metrics (e.g., 'wandb', 'tensorboard')."""
 
     # Data loading parameters
@@ -216,6 +216,9 @@ def main(config: ArgsConfig):
             M=256, hidden_dim=1536
         )
         train_dataset.update_configs(enable_latent_embedding=config.enable_latent_embedding)
+        print("""########################################
+####### enable latent embedding ########
+########################################""")
 
     # Set the model's compute_dtype to bfloat16
     model.compute_dtype = "bfloat16"

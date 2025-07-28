@@ -16,7 +16,7 @@
 
 import os
 from typing import Optional
-
+import time
 import torch
 import transformers
 from torch.utils.data import Dataset, Sampler
@@ -74,6 +74,16 @@ class DualBrainTrainer(transformers.Trainer):
     def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
         outputs = model(inputs)
         loss = outputs["loss"]
+
+        with torch.no_grad():
+            start_time = time.time()
+            logs: dict[str, float] = {}
+            if 'latent_loss' in outputs:
+                logs['latent_loss'] = round(outputs['latent_loss'].item(), 4)
+                logs['flow_loss'] = round(outputs['flow_loss'].item(), 4)
+                self.log(logs, start_time)
+                self.control.should_log = True
+
         return (loss, outputs) if return_outputs else loss
 
     def create_optimizer(self):

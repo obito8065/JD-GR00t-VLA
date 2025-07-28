@@ -231,10 +231,7 @@ class GR00T_N1_5(PreTrainedModel):
             future_vit_embeds = future_vit_embeds.last_hidden_state
         else:
             raise NotImplementedError
-
-        future_tokens_batch = self.future_tokens.weight.unsqueeze(0).expand(batch_size, -1, -1)
-
-        return future_vit_embeds, future_tokens_batch
+        return future_vit_embeds
 
     def forward(
         self,
@@ -247,7 +244,8 @@ class GR00T_N1_5(PreTrainedModel):
 
         if self.vl_embedding_model is not None:
             # self.vis_image(inputs)
-            future_vit_embeds, future_tokens_batch = self.vl_embedding_forward(batch_size, inputs)
+            future_vit_embeds = self.vl_embedding_forward(batch_size, inputs)
+            future_tokens_batch = self.future_tokens.weight.unsqueeze(0).expand(batch_size, -1, -1)
 
         backbone_inputs, action_inputs = self.prepare_input(inputs)
         backbone_outputs = self.backbone(backbone_inputs)
@@ -259,9 +257,12 @@ class GR00T_N1_5(PreTrainedModel):
             predict_embedding = self.embedding_decode(predict_embedding)
             cos_sim = F.cosine_similarity(predict_embedding, future_vit_embeds, dim=-1).mean()
             # map cos sim [-1, 1] -> [0, 2]
-            flare_loss = 1 - cos_sim
+            latent_loss = 1 - cos_sim
+            action_head_outputs['latent_loss'] = 0.2 * latent_loss
+            flow_loss = action_head_outputs['loss']
+            action_head_outputs['loss'] = flow_loss + action_head_outputs['latent_loss']
+            action_head_outputs['flow_loss'] = flow_loss
 
-            action_head_outputs['loss'] = action_head_outputs['loss'] + 0.2 * flare_loss
         else:
             action_head_outputs = self.action_head(backbone_outputs, action_inputs)
         self.validate_data(action_head_outputs, backbone_outputs, is_training=True)
