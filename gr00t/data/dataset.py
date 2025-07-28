@@ -176,6 +176,11 @@ class LeRobotSingleDataset(Dataset):
         #     # 检查是否存在stats
         #     self.check_stats()
 
+        self.enable_latent_embedding = None
+
+    def update_configs(self, enable_latent_embedding):
+        self.enable_latent_embedding = enable_latent_embedding
+
     def get_feature_stats(self, array: np.ndarray, axis: tuple, keepdims: bool) -> dict[str, np.ndarray]:
         return {
             "min": np.min(array, axis=axis, keepdims=keepdims),
@@ -553,7 +558,15 @@ class LeRobotSingleDataset(Dataset):
             dict: The data for the step.
         """
         trajectory_id, base_index = self.all_steps[index]
-        return self.transforms(self.get_step_data(trajectory_id, base_index))
+        data_item = self.transforms(self.get_step_data(trajectory_id, base_index))
+
+        if self.enable_latent_embedding:
+            image_inputs = data_item['eagle_content']['image_inputs']
+            data_item['eagle_content']['future_image_inputs'] = image_inputs[1:]
+            data_item['eagle_content']['image_inputs'] = image_inputs[0:1]
+            data_item['eagle_content']['text_list'][0] = data_item['eagle_content']['text_list'][0].replace('<image-2>','')
+
+        return data_item
 
     def get_step_data(self, trajectory_id: int, base_index: int) -> dict:
         """Get the RAW data for a single step in a trajectory. No transforms are applied.
@@ -588,6 +601,17 @@ class LeRobotSingleDataset(Dataset):
             # Get the data corresponding to each key in the modality
             for key in self.modality_keys[modality]:
                 data[key] = self.get_data_by_modality(trajectory_id, modality, key, base_index)
+
+        if self.enable_latent_embedding:
+            # timestep t + 16
+            modality = 'video'
+            video_key = self.modality_keys[modality][0]
+            future_image = self.get_data_by_modality(trajectory_id, modality, video_key, base_index + 16)
+            data[video_key] = np.concatenate([
+                data[video_key], # current image
+                future_image     # future image: timestep + 16
+            ], axis=0)
+
         return data
 
     def get_trajectory_data(self, trajectory_id: int) -> pd.DataFrame:

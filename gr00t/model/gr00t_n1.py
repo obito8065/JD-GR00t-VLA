@@ -15,9 +15,11 @@
 
 from dataclasses import dataclass, field
 from typing import Tuple
-
+import copy
 import numpy as np
 import torch
+import torch.nn as nn
+import torch.nn.functional as F
 import tree
 from huggingface_hub import snapshot_download
 from huggingface_hub.errors import HFValidationError, RepositoryNotFoundError
@@ -35,6 +37,18 @@ ACTION_KEY = "action_pred"
 LOSS_KEY = "loss"
 ERROR_MSG = "Error: unexpected input/output"
 N_COLOR_CHANNELS = 3
+
+
+class SimpleMLP(nn.Module):
+    """2-layer MLP for embeddings and decoders."""
+    def __init__(self, input_dim, hidden_dim, output_dim):
+        super().__init__()
+        self.fc1 = nn.Linear(input_dim, hidden_dim)
+        self.fc2 = nn.Linear(hidden_dim, output_dim)
+
+    def forward(self, x):
+        x = F.relu(self.fc1(x))
+        return self.fc2(x)
 
 
 # config
@@ -86,6 +100,10 @@ class GR00T_N1_5(PreTrainedModel):
         self.action_dim = config.action_dim
         self.compute_dtype = config.compute_dtype
 
+        self.vl_embedding_model = None
+        self.future_tokens = None
+        self.embedding_decode = nn.Identity()
+
     def update_action_horizon(self, action_horizon):
         self.action_horizon = action_horizon
         self.config.action_horizon = action_horizon
@@ -94,6 +112,17 @@ class GR00T_N1_5(PreTrainedModel):
         self.base_model.config.action_horizon = action_horizon
         self.base_model.config.action_head_cfg['action_horizon'] = action_horizon
         print(f"\n================== Update GR00T_N1_5 action_horizon = {action_horizon} ====================\n")
+
+    def enable_latent_alignment(self, M, hidden_dim):
+        self.vl_embedding_model = self.backbone.eagle_model.vision_model
+        self.vl_embedding_model.requires_grad_(False)
+        self.vl_embedding_model.eval()
+
+        self.future_tokens = nn.Embedding(M, hidden_dim)
+        nn.init.normal_(self.future_tokens.weight, mean=0.0, std=0.02)
+
+        # 2-layer MLP to decode predicted embeddings
+        self.embedding_decode = SimpleMLP(hidden_dim, hidden_dim, self.vl_embedding_model.config.hidden_size)
 
     def validate_inputs(self, inputs):
         # NOTE -- this should be handled internally by the model
@@ -167,14 +196,74 @@ class GR00T_N1_5(PreTrainedModel):
             error_msg += f"\n{self.action_dim=}"
             raise ValueError(error_msg)
 
+    def vis_image(self, inputs):
+        import matplotlib.pyplot as plt
+
+        input_imgs = inputs['eagle_pixel_values']
+        future_imgs = inputs['future_pixel_values']
+
+        plt.figure(figsize=(8, 4))
+        for i in range(2):
+            # input image
+            plt.subplot(2, 2, i*2 + 1)
+            img = input_imgs[i].permute(1, 2, 0).cpu().numpy()
+            plt.imshow((img * 0.5 + 0.5).clip(0, 1))
+            plt.axis('off')
+            plt.title(f"Current {i}")
+
+            # future image
+            plt.subplot(2, 2, i*2 + 2)
+            img = future_imgs[i].permute(1, 2, 0).cpu().numpy()
+            plt.imshow((img * 0.5 + 0.5).clip(0, 1))
+            plt.axis('off')
+            plt.title(f"Future {i}")
+
+        plt.tight_layout()
+        plt.show()
+
+    @torch.no_grad()
+    def vl_embedding_forward(self, batch_size, inputs):
+        future_vit_embeds = self.vl_embedding_model(
+            pixel_values=inputs['future_pixel_values'], output_hidden_states=False, return_dict=True
+        )
+
+        if hasattr(future_vit_embeds, "last_hidden_state"):
+            future_vit_embeds = future_vit_embeds.last_hidden_state
+        else:
+            raise NotImplementedError
+
+        future_tokens_batch = self.future_tokens.weight.unsqueeze(0).expand(batch_size, -1, -1)
+
+        return future_vit_embeds, future_tokens_batch
+
     def forward(
         self,
         inputs: dict,
     ) -> BatchFeature:
         # print(inputs['embodiment_id'].shape, inputs['embodiment_id'].device)
+
+        batch_size = inputs['state'].shape[0]
+        # batch, image_index, [3, 224, 224]
+
+        if self.vl_embedding_model is not None:
+            # self.vis_image(inputs)
+            future_vit_embeds, future_tokens_batch = self.vl_embedding_forward(batch_size, inputs)
+
         backbone_inputs, action_inputs = self.prepare_input(inputs)
         backbone_outputs = self.backbone(backbone_inputs)
-        action_head_outputs = self.action_head(backbone_outputs, action_inputs)
+
+        if self.vl_embedding_model is not None:
+            action_head_outputs = self.action_head(backbone_outputs, action_inputs, future_tokens=future_tokens_batch)
+
+            predict_embedding = action_head_outputs.pop('predict_embedding')
+            predict_embedding = self.embedding_decode(predict_embedding)
+            cos_sim = F.cosine_similarity(predict_embedding, future_vit_embeds, dim=-1).mean()
+            # map cos sim [-1, 1] -> [0, 2]
+            flare_loss = 1 - cos_sim
+
+            action_head_outputs['loss'] = action_head_outputs['loss'] + 0.2 * flare_loss
+        else:
+            action_head_outputs = self.action_head(backbone_outputs, action_inputs)
         self.validate_data(action_head_outputs, backbone_outputs, is_training=True)
         return action_head_outputs
 

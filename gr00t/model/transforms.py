@@ -73,6 +73,16 @@ def collate(features: List[dict], eagle_processor) -> dict:
             for k, v in eagle_inputs.items():
                 k = "eagle_" + k
                 batch[k] = v
+            if 'future_image_inputs' in values[0]:
+                # enable_latent_embedding
+                future_image_inputs = []
+                for v in values:
+                    future_image = v["future_image_inputs"]
+                    future_image_inputs += future_image
+                future_inputs = eagle_processor(
+                    text=text_list, images=future_image_inputs, return_tensors="pt", padding=True
+                )
+                batch['future_pixel_values'] = future_inputs['pixel_values']
         elif key in ("pixel_values", "image_grid_thw", "attention_mask", "input_ids"):
             # Concat in existing batch dimension.
             batch[key] = torch.cat(values)

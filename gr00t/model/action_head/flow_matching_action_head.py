@@ -273,7 +273,11 @@ class FlowmatchingActionHead(nn.Module):
         backbone_output["backbone_features"] = backbone_features
         return backbone_output
 
-    def forward(self, backbone_output: BatchFeature, action_input: BatchFeature) -> BatchFeature:
+    def forward(self,
+                backbone_output: BatchFeature,
+                action_input: BatchFeature,
+                future_tokens: BatchFeature = None,
+                ) -> BatchFeature:
         # Set frozen modules to eval
         self.set_frozen_modules_to_eval_mode()
 
@@ -328,17 +332,35 @@ class FlowmatchingActionHead(nn.Module):
             action_features = action_features + pos_embs
 
         # Join vision, language, state and action embedding along sequence dimension.
-        sa_embs = torch.cat((state_features, action_features), dim=1)
+
+        if future_tokens is not None:
+            sa_embs = torch.cat((state_features, action_features, future_tokens), dim=1)
+            return_all_hidden_states = True
+        else:
+            sa_embs = torch.cat((state_features, action_features), dim=1)
+            return_all_hidden_states = False
+
         vl_embs = vl_embeds
         vl_attn_mask = backbone_output.backbone_attention_mask
 
+        # DiT: 8 blocks, 先做cross-attention,后做self-attention,总共16个TransformerBlock
         model_output = self.model(
             hidden_states=sa_embs,
             encoder_hidden_states=vl_embs,
             encoder_attention_mask=vl_attn_mask,
             timestep=t_discretized,
-            return_all_hidden_states=False,  # NOTE (YL): not using flare now
+            return_all_hidden_states=return_all_hidden_states,  # NOTE (YL): not using flare now
         )
+
+        if future_tokens is not None:
+            layer_idx = 6 # FLARE: layer-6 activations
+            M = 256
+            extract_layer_idx = 1 + layer_idx * 2
+            predict_embedding = model_output[1][extract_layer_idx]
+            predict_embedding = predict_embedding[:, -M:, :]
+
+            model_output = model_output[0]
+
         pred = self.action_decoder(model_output, embodiment_id)
         pred_actions = pred[:, -actions.shape[1] :]
 
@@ -349,6 +371,10 @@ class FlowmatchingActionHead(nn.Module):
         output_dict = {
             "loss": loss,
         }
+
+        if future_tokens is not None:
+            output_dict["predict_embedding"] = predict_embedding
+
         return BatchFeature(data=output_dict)
 
     @torch.no_grad()

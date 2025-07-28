@@ -9,12 +9,12 @@ dataset_list=(
 )
 
 set -x
-# pip install av==15.0.0
+# pip install av==15.0.0 修复内存爆炸的问题.
 
 ##################################################################
 ########################## Only Ego Image #######################
 ##################################################################
-OUT_NAME=../outputs/ft_flow_libero_long_llm
+OUT_NAME=../outputs/ft_flow_libero_long_llm_single
 python scripts/gr00t_finetune.py \
 --dataset_path ${dataset_list[@]} \
 --num-gpus $NUM_GPUS \

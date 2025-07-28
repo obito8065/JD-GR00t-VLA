@@ -145,9 +145,12 @@ class VideoTransform(ModalityTransform):
                     sub_key
                 ].resolution
             else:
-                raise ValueError(
-                    f"Video key {sub_key} not found in dataset metadata. Available keys: {dataset_metadata.modalities.video.keys()}"
-                )
+                if 'future' in sub_key:
+                    print(f"ignore {sub_key}")
+                else:
+                    raise ValueError(
+                        f"Video key {sub_key} not found in dataset metadata. Available keys: {dataset_metadata.modalities.video.keys()}"
+                    )
         train_transform = self.get_transform(mode="train")
         eval_transform = self.get_transform(mode="eval")
         if self.backend == "albumentations":

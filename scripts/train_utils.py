@@ -52,4 +52,34 @@ def info_model(model, logger=None):
     print("Frozen Modules:")
     for module in frozen_modules:
         print(f"  - {module}")
+
+    def count_params(module):
+        return sum(p.numel() for p in module.parameters())
+
+    def is_trainable(module):
+        return any(p.requires_grad for p in module.parameters())
+
+    def format_param_count(count):
+        if count >= 1e9:
+            return f"{count / 1e9:.3f} B"
+        else:
+            return f"{count / 1e6:.3f} M"
+
+    print(f"=============== model params ===============")
+
+    for name1, module1 in model.named_children():
+        param_count1 = count_params(module1)
+        trainable1 = is_trainable(module1)
+        print(f"{name1}: {format_param_count(param_count1)}, 可训练: {trainable1}")
+        for name2, module2 in module1.named_children():
+            param_count2 = count_params(module2)
+            trainable2 = is_trainable(module2)
+            print(f"  └─ {name1}.{name2}: {format_param_count(param_count2)}, 可训练: {trainable2}")
+            for name3, module3 in module2.named_children():
+                param_count3 = count_params(module3)
+                trainable3 = is_trainable(module3)
+                print(f"      └─ {name1}.{name2}.{name3}: {format_param_count(param_count3)}, 可训练: {trainable3}")
+    print(f"=============== model params ===============")
+
     print("=" * 50)
+

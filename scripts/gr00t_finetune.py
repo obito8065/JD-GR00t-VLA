@@ -135,6 +135,9 @@ class ArgsConfig:
     # raw gr00t code: instr_use_episode_index=False
     instr_use_episode_index: bool = True # tasks.jsonl use episode index, otherwise task index
 
+    enable_latent_embedding: bool = False
+    """Whether to enable latent embedding. (SigLip2)"""
+
 #####################################################################################
 # main training function
 #####################################################################################
@@ -207,6 +210,12 @@ def main(config: ArgsConfig):
     )
 
     model.update_action_horizon(config.action_horizon)
+
+    if config.enable_latent_embedding:
+        model.enable_latent_alignment(
+            M=256, hidden_dim=1536
+        )
+        train_dataset.update_configs(enable_latent_embedding=config.enable_latent_embedding)
 
     # Set the model's compute_dtype to bfloat16
     model.compute_dtype = "bfloat16"
