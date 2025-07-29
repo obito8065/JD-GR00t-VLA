@@ -114,7 +114,11 @@ class GR00T_N1_5(PreTrainedModel):
         print(f"\n================== Update GR00T_N1_5 action_horizon = {action_horizon} ====================\n")
 
     def enable_latent_alignment(self, M, hidden_dim):
-        self.vl_embedding_model = self.backbone.eagle_model.vision_model
+        # sets the attribute directly in the instance's __dict__ without registering it in _modules
+        # The model remains accessible via self.vl_embedding_model,
+        # but the state dict will only include the parameters once
+        # (under the backbone.eagle_model.vision_model. prefix).
+        object.__setattr__(self, 'vl_embedding_model', self.backbone.eagle_model.vision_model)
         self.vl_embedding_model.requires_grad_(False)
         self.vl_embedding_model.eval()
 

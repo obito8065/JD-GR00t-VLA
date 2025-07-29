@@ -78,11 +78,18 @@ class DualBrainTrainer(transformers.Trainer):
         with torch.no_grad():
             start_time = time.time()
             logs: dict[str, float] = {}
-            if 'latent_loss' in outputs:
+            if 'latent_loss' in outputs and self.control.should_log:
                 logs['latent_loss'] = round(outputs['latent_loss'].item(), 4)
                 logs['flow_loss'] = round(outputs['flow_loss'].item(), 4)
-                self.log(logs, start_time)
-                self.control.should_log = True
+                for callback in self.callback_handler.callbacks:
+                    if 'TensorBoard' in str(callback):
+                        getattr(callback, "on_log")(
+                            self.args,
+                            self.state,
+                            self.control,
+                            model=self.model,
+                            logs=logs
+                        )
 
         return (loss, outputs) if return_outputs else loss
 
