@@ -78,7 +78,11 @@ class DualBrainTrainer(transformers.Trainer):
         with torch.no_grad():
             start_time = time.time()
             logs: dict[str, float] = {}
-            if 'latent_loss' in outputs and self.control.should_log:
+            if self.state.global_step % self.state.logging_steps == 0:
+                should_log = True
+            else:
+                should_log = False
+            if should_log and 'latent_loss' in outputs:
                 logs['latent_loss'] = round(outputs['latent_loss'].item(), 4)
                 logs['flow_loss'] = round(outputs['flow_loss'].item(), 4)
                 for callback in self.callback_handler.callbacks:
