@@ -43,6 +43,9 @@ class ArgsConfig:
     denoising_steps: int = 4
     """The number of denoising steps to use."""
 
+    enable_latent_embedding: bool = False
+    """Whether to enable latent embedding. (SigLip2)"""
+
 
 #####################################################################################
 
@@ -70,6 +73,7 @@ def main(args: ArgsConfig):
             modality_transform=modality_transform,
             embodiment_tag=args.embodiment_tag,
             denoising_steps=args.denoising_steps,
+            enable_latent_embedding=args.enable_latent_embedding,
         )
         # Get the supported modalities for the policy
         modality = policy.get_modality_config()

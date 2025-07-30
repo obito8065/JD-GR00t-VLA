@@ -212,6 +212,9 @@ class FlowmatchingActionHead(nn.Module):
         self.config = config
         self.set_trainable_parameters(config.tune_projector, config.tune_diffusion_model)
 
+        ############## V-L-A Alignment ##############
+        self.enable_last_action_tokens = False
+
     def update_action_horizon(self, action_horizon):
         self.action_horizon = action_horizon
         self.config.action_horizon = action_horizon
@@ -360,6 +363,9 @@ class FlowmatchingActionHead(nn.Module):
             predict_embedding = predict_embedding[:, -M:, :]
 
             model_output = model_output[0]
+            if not self.enable_last_action_tokens:
+                # Important!!! drop latent tokens
+                model_output = model_output[:, :-M, :]
 
         pred = self.action_decoder(model_output, embodiment_id)
         pred_actions = pred[:, -actions.shape[1] :]
@@ -378,7 +384,7 @@ class FlowmatchingActionHead(nn.Module):
         return BatchFeature(data=output_dict)
 
     @torch.no_grad()
-    def get_action(self, backbone_output: BatchFeature, action_input: BatchFeature) -> BatchFeature:
+    def get_action(self, backbone_output: BatchFeature, action_input: BatchFeature, future_tokens: BatchFeature = None) -> BatchFeature:
 
         backbone_output = self.process_backbone_output(backbone_output)
 
@@ -419,15 +425,24 @@ class FlowmatchingActionHead(nn.Module):
 
             vl_embs = vl_embeds
 
-            # Join vision, language, state and action embedding along sequence dimension.
-            sa_embs = torch.cat((state_features, action_features), dim=1)
+            if future_tokens is not None:
+                sa_embs = torch.cat((state_features, action_features, future_tokens), dim=1)
+            else:
+                # Join vision, language, state and action embedding along sequence dimension.
+                sa_embs = torch.cat((state_features, action_features), dim=1)
 
             # Run model forward.
             model_output = self.model(
                 hidden_states=sa_embs,
                 encoder_hidden_states=vl_embs,
                 timestep=timesteps_tensor,
+                return_all_hidden_states=False,
             )
+
+            if not self.enable_last_action_tokens:
+                M = future_tokens.shape[1]
+                model_output = model_output[:, :-M]
+
             pred = self.action_decoder(model_output, embodiment_id)
 
             pred_velocity = pred[:, -self.action_horizon :]

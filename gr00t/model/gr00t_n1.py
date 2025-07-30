@@ -85,6 +85,7 @@ class GR00T_N1_5(PreTrainedModel):
         self,
         config: GR00T_N1_5_Config,
         local_model_path: str,
+        enable_latent_alignment: bool = False,
     ):
         assert isinstance(config.backbone_cfg, dict)
         assert isinstance(config.action_head_cfg, dict)
@@ -100,9 +101,12 @@ class GR00T_N1_5(PreTrainedModel):
         self.action_dim = config.action_dim
         self.compute_dtype = config.compute_dtype
 
-        self.vl_embedding_model = None
-        self.future_tokens = None
-        self.embedding_decode = nn.Identity()
+        if enable_latent_alignment:
+            self.enable_latent_alignment(M=256, hidden_dim=1536)
+        else:
+            self.vl_embedding_model = None
+            self.future_tokens = None
+            self.embedding_decode = nn.Identity()
 
     def update_action_horizon(self, action_horizon):
         self.action_horizon = action_horizon
@@ -276,10 +280,22 @@ class GR00T_N1_5(PreTrainedModel):
         self,
         inputs: dict,
     ) -> BatchFeature:
+        batch_size = inputs['state'].shape[0]
+
+        if self.vl_embedding_model is not None:
+            # self.vis_image(inputs)
+            # future_vit_embeds = self.vl_embedding_forward(batch_size, inputs)
+            future_tokens_batch = self.future_tokens.weight.unsqueeze(0).expand(batch_size, -1, -1)
+
         backbone_inputs, action_inputs = self.prepare_input(inputs)
         # Because the behavior of backbones remains the same for training and inference, we can use `forward` for backbones.
         backbone_outputs = self.backbone(backbone_inputs)
-        action_head_outputs = self.action_head.get_action(backbone_outputs, action_inputs)
+
+        if self.vl_embedding_model is not None:
+            action_head_outputs = self.action_head.get_action(backbone_outputs, action_inputs, future_tokens=future_tokens_batch)
+        else:
+            action_head_outputs = self.action_head.get_action(backbone_outputs, action_inputs)
+
         self.validate_data(action_head_outputs, backbone_outputs, is_training=False)
         return action_head_outputs
 
