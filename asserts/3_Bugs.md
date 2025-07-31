@@ -1,18 +1,34 @@
-- issus: gr00t 微调 libero 出现RAM OOM
-  - https://github.com/NVIDIA/Isaac-GR00T/issues/119 
+> 本文档记录此代码仓库的环境修改、Bugs修复日志
+
+1. 真机推理依赖库
+
+```bash 
+pip install protobuf==5.29.0 # 需要安装此版本,来构建GRPC连接.
+
+Installing collected packages: protobuf
+  Attempting uninstall: protobuf
+    Found existing installation: protobuf 3.20.3
+    Uninstalling protobuf-3.20.3:
+      Successfully uninstalled protobuf-3.20.3
+ERROR: pip's dependency resolver does not currently take into account all the packages that are installed. This behaviour is the source of the following dependency conflicts.
+gr00t 1.1.0 requires protobuf==3.20.3, but you have protobuf 5.29.0 which is incompatible.
+tensorflow 2.15.0 requires protobuf!=4.21.0,!=4.21.1,!=4.21.2,!=4.21.3,!=4.21.4,!=4.21.5,<5.0.0dev,>=3.20.3, but you have protobuf 5.29.0 which is incompatible.
+```
+
+2. issus: gr00t 微调 libero 出现RAM OOM
+- https://github.com/NVIDIA/Isaac-GR00T/issues/119 
     - `I use decord as video backend seem solve the problem`
-  - https://github.com/NVIDIA/Isaac-GR00T/issues/154 
+- https://github.com/NVIDIA/Isaac-GR00T/issues/154 
     - `pip install -U av`
 
-
-# 传输指令
+3. **传输指令**
 ```bash 
 # 传输模型至4090
 rsync -avz --progress -e "ssh -b 192.168.3.148" Isaac-GR00T jd@192.168.3.140:/home/jd/pi0/
 rsync -avz --progress -e "ssh -b 192.168.3.148" resize_img_chunk50_50000steps jd@192.168.3.140:/mnt2/finetune_models/zhaolin/groot/
 ```
 
-# Update: fix bugs
+4. 服务器环境中Transformer库与resume model ckpts出现冲突，已解决（修改Transformer库的代码）
 ```bash 
 [rank7]: Check the documentation of torch.load to learn more about types accepted by default with weights_only https://pytorch.org/docs/stable/generated/torch.load.html.
 [rank1]: Traceback (most recent call last):

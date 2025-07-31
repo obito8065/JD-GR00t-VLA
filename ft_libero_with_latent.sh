@@ -14,7 +14,15 @@ set -x
 ##################################################################
 ########################## Only Ego Image #######################
 ##################################################################
-OUT_NAME=../outputs/ft_flow_libero_long_llm_single_with_latent
+
+# OUT_NAME=../outputs/ft_flow_libero_long_llm_single_with_latent 0729:使用了last VL Embedding Tokens as action tokens.
+# INFO:root:Total success rate: 0.822
+# INFO:root:Total episodes: 500
+
+
+# fix error: use action tokens instead of vl embed tokens
+OUT_NAME=../outputs/ft_flow_libero_long_llm_single_with_latent_use_right_token
+
 mkdir -p $OUT_NAME
 python scripts/gr00t_finetune.py \
 --dataset_path ${dataset_list[@]} \
