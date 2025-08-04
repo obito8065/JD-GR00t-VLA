@@ -72,6 +72,7 @@ class Gr00tPolicy(BasePolicy):
         device: Union[int, str] = "cuda" if torch.cuda.is_available() else "cpu",
         action_horizon=None,
         enable_latent_embedding=False,
+        enable_last_action_tokens=False,
     ):
         """
         Initialize the Gr00tPolicy.
@@ -108,13 +109,28 @@ class Gr00tPolicy(BasePolicy):
 
         # Load model
         if enable_latent_embedding:
-            model = GR00T_N1_5.from_pretrained(model_path, torch_dtype=COMPUTE_DTYPE, enable_latent_alignment=True)
+            model = GR00T_N1_5.from_pretrained(
+                model_path,
+                torch_dtype=COMPUTE_DTYPE,
+                enable_latent_alignment=True,
+                enable_last_action_tokens=enable_last_action_tokens,
+            )
             model.eval()  # Set model to eval mode
             model.to(device=self.device)  # type: ignore
 
             self.model = model
         else:
-            self._load_model(model_path)
+            model = GR00T_N1_5.from_pretrained(
+                model_path,
+                torch_dtype=COMPUTE_DTYPE,
+                enable_latent_alignment=False,
+                enable_last_action_tokens=enable_last_action_tokens,
+            )
+            model.eval()  # Set model to eval mode
+            model.to(device=self.device)  # type: ignore
+
+            self.model = model
+            # self._load_model(model_path)
 
         if action_horizon is not None:
             self.model.update_action_horizon(action_horizon)

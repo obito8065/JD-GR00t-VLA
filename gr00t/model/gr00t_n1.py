@@ -86,6 +86,7 @@ class GR00T_N1_5(PreTrainedModel):
         config: GR00T_N1_5_Config,
         local_model_path: str,
         enable_latent_alignment: bool = False,
+        enable_last_action_tokens: bool = False,
     ):
         assert isinstance(config.backbone_cfg, dict)
         assert isinstance(config.action_head_cfg, dict)
@@ -95,7 +96,7 @@ class GR00T_N1_5(PreTrainedModel):
 
         self.backbone = EagleBackbone(**config.backbone_cfg)
         action_head_cfg = FlowmatchingActionHeadConfig(**config.action_head_cfg)
-        self.action_head = FlowmatchingActionHead(action_head_cfg)
+        self.action_head = FlowmatchingActionHead(action_head_cfg, enable_last_action_tokens=enable_last_action_tokens)
 
         self.action_horizon = config.action_horizon
         self.action_dim = config.action_dim
