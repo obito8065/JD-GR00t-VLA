@@ -86,7 +86,6 @@ class GR00T_N1_5(PreTrainedModel):
         config: GR00T_N1_5_Config,
         local_model_path: str,
         enable_latent_alignment: bool = False,
-        enable_last_action_tokens: bool = False,
     ):
         assert isinstance(config.backbone_cfg, dict)
         assert isinstance(config.action_head_cfg, dict)
@@ -96,7 +95,7 @@ class GR00T_N1_5(PreTrainedModel):
 
         self.backbone = EagleBackbone(**config.backbone_cfg)
         action_head_cfg = FlowmatchingActionHeadConfig(**config.action_head_cfg)
-        self.action_head = FlowmatchingActionHead(action_head_cfg, enable_last_action_tokens=enable_last_action_tokens)
+        self.action_head = FlowmatchingActionHead(action_head_cfg)
 
         self.action_horizon = config.action_horizon
         self.action_dim = config.action_dim
@@ -318,7 +317,7 @@ class GR00T_N1_5(PreTrainedModel):
         return backbone_inputs, action_inputs
 
     @classmethod
-    def from_pretrained(cls, pretrained_model_name_or_path: str, **kwargs):
+    def from_pretrained(cls, pretrained_model_name_or_path: str, reinitialize_action_head: bool = False, **kwargs):
         tune_visual = kwargs.pop("tune_visual", True)
         tune_llm = kwargs.pop("tune_llm", False)
         tune_projector = kwargs.pop("tune_projector", True)
@@ -349,9 +348,22 @@ class GR00T_N1_5(PreTrainedModel):
         pretrained_model.backbone.set_trainable_parameters(
             tune_visual=tune_visual, tune_llm=tune_llm
         )
-        pretrained_model.action_head.set_trainable_parameters(
-            tune_projector=tune_projector, tune_diffusion_model=tune_diffusion_model
-        )
+
+        if reinitialize_action_head:
+            # Reinitialize the action head with random parameters
+            action_head_cfg = FlowmatchingActionHeadConfig(**pretrained_model.config.action_head_cfg)
+            pretrained_model.action_head = FlowmatchingActionHead(
+                action_head_cfg
+            )
+            pretrained_model.action_head.set_trainable_parameters(
+                tune_projector=True, tune_diffusion_model=True
+            )
+            print(f"############# Random init Action Head (DiT) #############")
+        else:
+            pretrained_model.action_head.set_trainable_parameters(
+                tune_projector=tune_projector, tune_diffusion_model=tune_diffusion_model
+            )
+            print(f"######## Action Head (DiT) Use Pretrained Params ########")
         return pretrained_model
 
 

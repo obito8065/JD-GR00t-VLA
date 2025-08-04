@@ -166,7 +166,6 @@ class FlowmatchingActionHead(nn.Module):
     def __init__(
         self,
         config: FlowmatchingActionHeadConfig,
-        enable_last_action_tokens: bool = False,
     ):
         super().__init__()
         self.hidden_size = config.hidden_size
@@ -214,6 +213,9 @@ class FlowmatchingActionHead(nn.Module):
         self.set_trainable_parameters(config.tune_projector, config.tune_diffusion_model)
 
         ############## V-L-A Alignment ##############
+        self.enable_last_action_tokens = False
+
+    def update_configs(self, enable_last_action_tokens):
         self.enable_last_action_tokens = enable_last_action_tokens
 
     def update_action_horizon(self, action_horizon):

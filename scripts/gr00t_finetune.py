@@ -138,6 +138,10 @@ class ArgsConfig:
     enable_latent_embedding: bool = False
     """Whether to enable latent embedding. (SigLip2)"""
 
+    enable_last_action_tokens: bool = False # 采用末尾tokens预测action
+
+    reinitialize_action_head: bool = False # 重新初始化DiT
+
 #####################################################################################
 # main training function
 #####################################################################################
@@ -207,6 +211,7 @@ def main(config: ArgsConfig):
         tune_visual=config.tune_visual,  # backbone's vision tower | False
         tune_projector=config.tune_projector,  # action head's projector | True
         tune_diffusion_model=config.tune_diffusion_model,  # action head's DiT | True
+        reinitialize_action_head=config.reinitialize_action_head, # 是否重新初始化DiT
     )
 
     model.update_action_horizon(config.action_horizon)
@@ -216,8 +221,13 @@ def main(config: ArgsConfig):
             M=256, hidden_dim=1536
         )
         train_dataset.update_configs(enable_latent_embedding=config.enable_latent_embedding)
-        print("""########################################
+
+        if config.enable_last_action_tokens:
+            model.action_head.update_configs(enable_last_action_tokens=config.enable_last_action_tokens)
+
+        print(f"""########################################
 ####### enable latent embedding ########
+enable_last_action_tokens={config.enable_last_action_tokens}
 ########################################""")
 
     # Set the model's compute_dtype to bfloat16

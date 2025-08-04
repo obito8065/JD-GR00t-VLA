@@ -14,7 +14,8 @@ set -x
 ##################################################################
 ########################## Only Ego Image #######################
 ##################################################################
-OUT_NAME=../outputs/ft_flow_libero_long_llm_single
+# 训练LLM+DiT,Ego-Image,随机初始化DiT参数
+OUT_NAME=../outputs/ft_flow_libero_long_llm_single_random_DiT
 python scripts/gr00t_finetune.py \
 --dataset_path ${dataset_list[@]} \
 --num-gpus $NUM_GPUS \
@@ -31,7 +32,28 @@ python scripts/gr00t_finetune.py \
 --action_horizon 16 \
 --save_steps 5000 \
 --no-instr-use-episode-index \
---tune-llm
+--tune-llm \
+--reinitialize-action-head
+
+# 训练LLM+DiT, Ego-Image
+#OUT_NAME=../outputs/ft_flow_libero_long_llm_single
+#python scripts/gr00t_finetune.py \
+#--dataset_path ${dataset_list[@]} \
+#--num-gpus $NUM_GPUS \
+#--batch-size 40 \
+#--output-dir $OUT_NAME \
+#--max-steps 40000 \
+#--data-config libero_single \
+#--video-backend torchvision_av \
+#--dataloader_num_workers 8 \
+#--base_model_path ../GR00T-N1.5-3B \
+#--report_to tensorboard \
+#--no-balance-trajectory-weights \
+#--no-balance-dataset-weights \
+#--action_horizon 16 \
+#--save_steps 5000 \
+#--no-instr-use-episode-index \
+#--tune-llm
 
 
 ##################################################################
