@@ -51,9 +51,11 @@ from tqdm import tqdm
 
 LE_ROBOT_MODALITY_FILENAME = "meta/modality.json"
 LE_ROBOT_EPISODE_FILENAME = "meta/episodes.jsonl"
-# LE_ROBOT_TASKS_FILENAME = "meta/tasks.jsonl"
 
-LE_ROBOT_TASKS_FILENAME = "meta/new_tasks.jsonl"
+# LE_ROBOT_TASKS_FILENAME = "meta/tasks.jsonl"
+# LE_ROBOT_TASKS_FILENAME = "meta/new_tasks.jsonl"
+LE_ROBOT_TASKS_FILENAME = "meta/tasks.jsonl"
+print(f"#### LE_ROBOT_TASKS_FILENAME = {LE_ROBOT_TASKS_FILENAME} ####")
 
 LE_ROBOT_INFO_FILENAME = "meta/info.json"
 LE_ROBOT_STATS_FILENAME = "meta/stats.json"
@@ -1045,6 +1047,15 @@ class LeRobotMixtureDataset(Dataset):
         if self.balance_dataset_weights:
             self._dataset_sampling_weights *= self._dataset_lengths
         self._dataset_sampling_weights /= self._dataset_sampling_weights.sum()
+
+        print("##############################################################")
+        print(f"# Mixture Dataset Lengths: {self._dataset_lengths.sum()} samples")
+        for idx, dataset_item in enumerate(data_mixture):
+            dataset_name_ = dataset_item[0].dataset_name
+            dataset_sampling_weight_ = self._dataset_sampling_weights[idx]
+            dataset_len_ = len(dataset_item[0])
+            print(f"## [{dataset_name_}]: \t sampling weight={dataset_sampling_weight_:.4f}, sub-dataset length={dataset_len_}")
+        print("##############################################################")
 
         # 3. Trajectory sampling weights
         self._trajectory_sampling_weights: list[np.ndarray] = []

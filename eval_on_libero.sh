@@ -38,6 +38,11 @@
 
 # GR00T Libero 无Representation Alignment, train LLM+Action Head
 # INFO:root:Total success rate: 0.806
+#python scripts/groot_eval_libero.py \
+#--server --model_path /home/robot/pi/outputs/ft_flow_libero_long_llm_single_3w \
+#--embodiment-tag new_embodiment --data-config libero_single --denoising-steps 4
+
+# INFO:root:Total success rate: 0.79
 python scripts/groot_eval_libero.py \
---server --model_path /home/robot/pi/outputs/ft_flow_libero_long_llm_single_3w \
+--server --model_path /home/robot/pi/outputs/ft_flow_libero_long_llm_single_3.5w \
 --embodiment-tag new_embodiment --data-config libero_single --denoising-steps 4
