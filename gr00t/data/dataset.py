@@ -47,14 +47,9 @@ from .schema import (
 )
 from .transform import ComposedModalityTransform
 
-from tqdm import tqdm
-
 LE_ROBOT_MODALITY_FILENAME = "meta/modality.json"
 LE_ROBOT_EPISODE_FILENAME = "meta/episodes.jsonl"
-# LE_ROBOT_TASKS_FILENAME = "meta/tasks.jsonl"
-
-LE_ROBOT_TASKS_FILENAME = "meta/new_tasks.jsonl"
-
+LE_ROBOT_TASKS_FILENAME = "meta/tasks.jsonl"
 LE_ROBOT_INFO_FILENAME = "meta/info.json"
 LE_ROBOT_STATS_FILENAME = "meta/stats.json"
 LE_ROBOT_DATA_FILENAME = "data/*/*.parquet"
@@ -114,7 +109,6 @@ class LeRobotSingleDataset(Dataset):
         video_backend: str = "decord",
         video_backend_kwargs: dict | None = None,
         transforms: ComposedModalityTransform | None = None,
-        check_stats: bool = False,
     ):
         """
         Initialize the dataset.
@@ -168,45 +162,6 @@ class LeRobotSingleDataset(Dataset):
 
         # Check if the dataset is valid
         self._check_integrity()
-
-        # if check_stats:
-        #     # 检查是否存在stats
-        #     self.check_stats()
-
-    def get_feature_stats(self, array: np.ndarray, axis: tuple, keepdims: bool) -> dict[str, np.ndarray]:
-        return {
-            "min": np.min(array, axis=axis, keepdims=keepdims),
-            "max": np.max(array, axis=axis, keepdims=keepdims),
-            "mean": np.mean(array, axis=axis, keepdims=keepdims),
-            "std": np.std(array, axis=axis, keepdims=keepdims),
-            "count": np.array([len(array)]),
-        }
-
-    def check_stats(self):
-        stats_dict = {}
-        keys = []
-        traj_ids = self.trajectory_ids.tolist()
-        for trajectory_id in tqdm(traj_ids, desc="Processing data", unit="item"):
-            curr_traj_data = self.get_trajectory_data(trajectory_id)
-
-            if trajectory_id == 0:
-                keys = curr_traj_data.columns.tolist()
-                for key in keys:
-                    stats_dict[key] = []
-
-            for key in curr_traj_data.columns:
-                data_array: np.ndarray = np.stack(curr_traj_data[key])
-                stats_dict[key].append(data_array)
-
-        ep_stats = {}
-        for key in keys:
-            ep_ft_array = np.concatenate(stats_dict[key]) # ep_ft_array is already a np.ndarray
-            axes_to_reduce = 0  # compute stats over the first axis
-            keepdims = ep_ft_array.ndim == 1  # keep as np.array
-
-            ep_stats[key] = self.get_feature_stats(ep_ft_array, axis=axes_to_reduce, keepdims=keepdims)
-
-        print(f"[Dataset] Load {len(traj_ids)} trajectories from {self._dataset_name}")
 
     @property
     def dataset_path(self) -> Path:
@@ -543,8 +498,14 @@ class LeRobotSingleDataset(Dataset):
         Returns:
             dict: The data for the step.
         """
-        trajectory_id, base_index = self.all_steps[index]
-        return self.transforms(self.get_step_data(trajectory_id, base_index))
+        while True:
+            try:
+                trajectory_id, base_index = self.all_steps[index]
+                return self.transforms(self.get_step_data(trajectory_id, base_index))
+            except:
+                print(f"Error occurred while getting item {index}")
+                index = np.random.randint(0, len(self.all_steps) - 1)
+                print(f"Retrying with index {index}...")
 
     def get_step_data(self, trajectory_id: int, base_index: int) -> dict:
         """Get the RAW data for a single step in a trajectory. No transforms are applied.
@@ -584,8 +545,6 @@ class LeRobotSingleDataset(Dataset):
     def get_trajectory_data(self, trajectory_id: int) -> pd.DataFrame:
         """Get the data for a trajectory."""
         if self.curr_traj_id == trajectory_id and self.curr_traj_data is not None:
-            # 增加文本多样性
-            self.curr_traj_data.task_index = self.curr_traj_data.episode_index
             return self.curr_traj_data
         else:
             chunk_index = self.get_episode_chunk(trajectory_id)
@@ -593,10 +552,7 @@ class LeRobotSingleDataset(Dataset):
                 episode_chunk=chunk_index, episode_index=trajectory_id
             )
             assert parquet_path.exists(), f"Parquet file not found at {parquet_path}"
-            # 增加文本多样性
-            curr_traj_data = pd.read_parquet(parquet_path)
-            curr_traj_data.task_index = curr_traj_data.episode_index
-            return curr_traj_data
+            return pd.read_parquet(parquet_path)
 
     def get_trajectory_index(self, trajectory_id: int) -> int:
         """Get the index of the trajectory in the dataset by the trajectory ID.
@@ -713,13 +669,22 @@ class LeRobotSingleDataset(Dataset):
         # Get the corresponding video timestamps from the step indices
         video_timestamp = timestamp[step_indices]
 
-        return get_frames_by_timestamps(
-            video_path.as_posix(),
-            video_timestamp,
-            video_backend=self.video_backend,
-            video_backend_kwargs=self.video_backend_kwargs,
-        )
-
+        try:
+            return get_frames_by_timestamps(
+                video_path.as_posix(),
+                video_timestamp,
+                video_backend=self.video_backend,
+                video_backend_kwargs=self.video_backend_kwargs,
+            )
+        except:
+            print(f"Error: get_video for video_path {video_path}, video_timestamp {video_timestamp}")
+            return get_frames_by_timestamps(
+                video_path.as_posix(),
+                np.maximum(video_timestamp-1, 0),
+                video_backend=self.video_backend,
+                video_backend_kwargs=self.video_backend_kwargs,
+            )
+        
     def get_state_or_action(
         self,
         trajectory_id: int,
@@ -990,7 +955,6 @@ class LeRobotMixtureDataset(Dataset):
         """
         datasets: list[LeRobotSingleDataset] = []
         dataset_sampling_weights: list[float] = []
-
         for dataset, weight in data_mixture:
             datasets.append(dataset)
             dataset_sampling_weights.append(weight)
@@ -1111,11 +1075,6 @@ class LeRobotMixtureDataset(Dataset):
         Returns:
             int: The length of a single epoch in the mixture.
         """
-        # import ipdb; ipdb.set_trace() 
-        # --no-balance-trajectory-weights  --no-balance-dataset-weights 
-        # train dataloader length: 6680
-        # train dataset length: 427500
-        # 如果balance: train dataloader length: 3351 train dataset length: 214408
         return int(
             (self.dataset_lengths / self.dataset_sampling_weights)[
                 self.primary_dataset_indices

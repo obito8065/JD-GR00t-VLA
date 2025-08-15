@@ -24,7 +24,7 @@ from pydantic import Field, PrivateAttr, field_validator, model_validator
 
 from gr00t.data.schema import DatasetMetadata, RotationType, StateActionMetadata
 from gr00t.data.transform.base import InvertibleModalityTransform, ModalityTransform
-from gr00t.data.transform.angle_transforms import axangle2euler_batch
+
 
 class RotationTransform:
     """Adapted from https://github.com/real-stanford/diffusion_policy/blob/548a52bbb105518058e27bf34dcf90bf6f73681a/diffusion_policy/model/common/rotation_transformer.py"""
@@ -300,10 +300,6 @@ class StateActionTransform(InvertibleModalityTransform):
         default_factory=dict, description="The modality metadata for each state key."
     )
 
-    rotation_tf: dict[str, str] = Field(
-        default_factory=dict, description="angle rotation for each state/action key"
-    )
-
     # Model variables
     _rotation_transformers: dict[str, RotationTransform] = PrivateAttr(default_factory=dict)
     _normalizers: dict[str, Normalizer] = PrivateAttr(default_factory=dict)
@@ -474,11 +470,6 @@ class StateActionTransform(InvertibleModalityTransform):
                 mode=self.normalization_modes[key], statistics=statistics
             )
 
-        for key in self.rotation_tf:
-            print("\n", "=" * 50)
-            print(f" ||| Transform axangle to euler angles \n ||| key: [{key}] \n ||| value: [{self.rotation_tf[key]}]")
-            print("=" * 50)
-
     def apply(self, data: dict[str, Any]) -> dict[str, Any]:
         for key in self.apply_to:
             if key not in data:
@@ -498,17 +489,9 @@ class StateActionTransform(InvertibleModalityTransform):
             state = data[key]
             if key in self._rotation_transformers:
                 state = self._rotation_transformers[key].forward(state)
-
-            # 先转欧拉角,再进行欧拉角的归一化.
-            if key in self.rotation_tf:
-                if self.rotation_tf[key] == "axangle_to_euler":
-                    state = axangle2euler_batch(state)
-
             # Normalize the state
             if key in self._normalizers:
                 state = self._normalizers[key].forward(state)
-
-
             data[key] = state
         return data
 

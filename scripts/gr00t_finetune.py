@@ -13,11 +13,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import warnings
+warnings.filterwarnings("ignore", category=UserWarning, module="torchvision.io._video_deprecation_warning")
+
 import os
 import subprocess
 import sys
-import warnings
-warnings.filterwarnings("ignore")
 from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Literal
@@ -46,7 +47,7 @@ class ArgsConfig:
     output_dir: str = "/tmp/gr00t"
     """Directory to save model checkpoints."""
 
-    data_config: Literal[tuple(DATA_CONFIG_MAP.keys())] = "fourier_gr1_arms_only"
+    data_config: List[Literal[tuple(DATA_CONFIG_MAP.keys())]] = "fourier_gr1_arms_only"
     """Data configuration name from DATA_CONFIG_MAP, we assume all datasets have the same data config"""
 
     # Training parameters
@@ -123,23 +124,27 @@ class ArgsConfig:
     # Mixture dataset parameters
     balance_trajectory_weights: bool = True
     """Used in LeRobotMixtureDataset. If True, sample trajectories within a dataset weighted by their length; otherwise, equal weighting."""
-
-    ########### 自定义参数 ##############
-    use_multi_size_img: bool = False
-
-    action_horizon: int = 16
-    """Action horizon to evaluate."""
-
+    
     ########### qwen2.5-vl ##############
     backbone_type: str = None
-    """VLM backbone. [eagle, qwen2_5_vl]"""
+    """VLM backbone. [eagle2, eagle2_5, qwen2_5_vl]"""
 
     backbone_model_name_or_path: str = None
     """Model name or path for VLM backbone."""
 
     select_layer: int = -1
     """Layer index for VLM feature."""
+    
+    master_port: int = 65432
+    
+    update_backbone: bool = False
+    """Whether to update the backbone model during training. If True, the backbone model will be updated with the new model name or path."""
+    
+    update_action_head: bool = False
+    """Whether to update the action head during training. If True, the action head will be initialized randomly."""
 
+    dit_num_layers: int = -1
+    """Layer num for DiT. -1 means use the default setting (16)."""
 
 #####################################################################################
 # main training function
@@ -151,17 +156,16 @@ def main(config: ArgsConfig):
     # ------------ step 1: load dataset ------------
     embodiment_tag = EmbodimentTag(config.embodiment_tag)
 
-    # 1.1 modality configs and transforms
-    data_config_cls = DATA_CONFIG_MAP[config.data_config]
-
-    if config.data_config == "realman_multiimg":
-        data_config_cls.update_action_indices(config.action_horizon)
-
-    modality_configs = data_config_cls.modality_config()
-    transforms = data_config_cls.transform()
+    # # 1.1 modality configs and transforms
+    # data_config_cls = DATA_CONFIG_MAP[config.data_config]
+    # modality_configs = data_config_cls.modality_config()
+    # transforms = data_config_cls.transform()
 
     # 1.2 data loader: we will use either single dataset or mixture dataset
     if len(config.dataset_path) == 1:
+        data_config_cls = DATA_CONFIG_MAP[config.data_config[0]]
+        modality_configs = data_config_cls.modality_config()
+        transforms = data_config_cls.transform()
         train_dataset = LeRobotSingleDataset(
             dataset_path=config.dataset_path[0],
             modality_configs=modality_configs,
@@ -171,17 +175,19 @@ def main(config: ArgsConfig):
         )
     else:
         single_datasets = []
-        for p in config.dataset_path:
+        for p, q in zip(config.dataset_path, config.data_config):
             assert os.path.exists(p), f"Dataset path {p} does not exist"
             ## We use the same transforms, modality configs, and embodiment tag for all datasets here,
             ## in reality, you can use dataset from different modalities and embodiment tags
+            data_config_cls = DATA_CONFIG_MAP[q]
+            modality_configs = data_config_cls.modality_config()
+            transforms = data_config_cls.transform()
             dataset = LeRobotSingleDataset(
                 dataset_path=p,
                 modality_configs=modality_configs,
                 transforms=transforms,
                 embodiment_tag=embodiment_tag,
                 video_backend=config.video_backend,
-                check_stats=False,
             )
             single_datasets.append(dataset)
 
@@ -203,23 +209,25 @@ def main(config: ArgsConfig):
     # ------------ step 2: load model ------------
     model = GR00T_N1_5.from_pretrained(
         pretrained_model_name_or_path=config.base_model_path,
-        tune_llm=config.tune_llm,  # backbone's LLM | False
-        tune_visual=config.tune_visual,  # backbone's vision tower | False
-        tune_projector=config.tune_projector,  # action head's projector | True
-        tune_diffusion_model=config.tune_diffusion_model,  # action head's DiT | True
+        tune_llm=config.tune_llm,  # backbone's LLM
+        tune_visual=config.tune_visual,  # backbone's vision tower
+        tune_projector=config.tune_projector,  # action head's projector
+        tune_diffusion_model=config.tune_diffusion_model,  # action head's DiT
         backbone_type=config.backbone_type,  # backbone type, currently only support qwen2_5_vl, eagle2
-        backbone_model_name_or_path="../Qwen2.5-VL-3B-Instruct"
+        backbone_model_name_or_path=config.backbone_model_name_or_path
     )
     
-    if config.backbone_type and config.backbone_model_name_or_path:
+    if config.update_backbone and config.backbone_type and config.backbone_model_name_or_path:
         model.update_backbone(
-            backbone_model_name_or_path="../Qwen2.5-VL-3B-Instruct",
+            backbone_type=config.backbone_type,
+            backbone_model_name_or_path=config.backbone_model_name_or_path,
             tune_llm=config.tune_llm,
             tune_visual=config.tune_visual,
             select_layer=config.select_layer,  # select_layer=1 means we will use the first layer of the backbone
         )
-
-    model.update_action_horizon(config.action_horizon)
+    
+    if config.update_action_head:
+        model.update_action_head(model.config, dit_num_layers=config.dit_num_layers)
 
     # Set the model's compute_dtype to bfloat16
     model.compute_dtype = "bfloat16"
@@ -262,7 +270,7 @@ def main(config: ArgsConfig):
         save_strategy="steps",
         save_steps=config.save_steps,
         # evaluation_strategy="no",
-        save_total_limit=10,
+        save_total_limit=5,
         report_to=config.report_to,
         seed=42,
         do_eval=False,
@@ -305,8 +313,8 @@ if __name__ == "__main__":
     print(f"Using {config.num_gpus} GPUs")
 
     if config.num_gpus == 1:
-        # Single GPU mode - set CUDA_VISIBLE_DEVICES=0
-        os.environ["CUDA_VISIBLE_DEVICES"] = "0"
+        # # Single GPU mode - set CUDA_VISIBLE_DEVICES=0
+        # os.environ["CUDA_VISIBLE_DEVICES"] = "0"
         # Run the script normally
         main(config)
     else:
@@ -325,6 +333,7 @@ if __name__ == "__main__":
                 "--standalone",
                 f"--nproc_per_node={config.num_gpus}",
                 "--nnodes=1",  # default to 1 node for now
+                f"--master_port={config.master_port}",
                 str(script_path),
             ]
 

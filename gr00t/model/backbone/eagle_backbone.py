@@ -21,11 +21,11 @@ from transformers.feature_extraction_utils import BatchFeature
 
 import gr00t
 
-# TODO
 # DEFAULT_EAGLE_PATH = os.path.join(
 #     os.path.dirname(gr00t.__file__), "model", "backbone", "eagle2_hg_model"
 # )
-DEFAULT_EAGLE_PATH = "../Qwen2.5-VL-3B-Instruct"
+DEFAULT_EAGLE_PATH = os.environ.get("DEFAULT_EAGLE_PATH", os.path.join(os.path.dirname(gr00t.__file__), "model", "backbone", "eagle2_hg_model"))
+
 
 class EagleBackbone(nn.Module):
 
@@ -38,7 +38,10 @@ class EagleBackbone(nn.Module):
         use_flash_attention: bool = False,
         load_bf16: bool = False,
         eagle_path: str | None = None,
+        model_name_or_path: str | None = None,
         project_to_dim: int = 1536,
+        backbone_type: str | None = None,
+        load_from_pretrained: bool = False,
     ):
         """
         Args:
@@ -48,22 +51,36 @@ class EagleBackbone(nn.Module):
         super().__init__()
         assert not reproject_vision, "Reproject vision is not implemented here, set to False"
 
-        # config = AutoConfig.from_pretrained(DEFAULT_EAGLE_PATH, trust_remote_code=True)
-        config = AutoConfig.from_pretrained(os.path.join(
-            os.path.dirname(gr00t.__file__), "model", "backbone", "eagle2_hg_model"
-        ), trust_remote_code=True)
-        self.eagle_model = AutoModel.from_config(config, trust_remote_code=True)
-
+        if model_name_or_path:
+            config = AutoConfig.from_pretrained(DEFAULT_EAGLE_PATH, trust_remote_code=True)
+        else:
+            config = AutoConfig.from_pretrained(os.path.join(os.path.dirname(gr00t.__file__), "model", "backbone", "eagle2_hg_model"), trust_remote_code=True)
+        # TODO
+        if load_from_pretrained:
+            # Load the model from a pretrained checkpoint
+            print(f"\n================== Load from pretrained ====================\n")
+            self.eagle_model = AutoModel.from_pretrained(
+                model_name_or_path, config=config, trust_remote_code=True
+            )
+        else:
+            print(f"\n================== Load from config ====================\n")
+            self.eagle_model = AutoModel.from_config(config, trust_remote_code=True)
+        # if tune_llm:
+        #     self.eagle_model.language_model.lm_head = torch.nn.Identity()
+        # if tune_visual:
+        #     self.eagle_model.vision_model.vision_model.head = torch.nn.Identity()
+        
         if project_to_dim is not None:
-            self.eagle_linear = torch.nn.Linear(2048, project_to_dim)
+            self.eagle_linear = torch.nn.Linear(project_to_dim, 2048)
         else:
             self.eagle_linear = torch.nn.Identity()
 
         # needed since we don't use these layers. Also saves compute
-        while len(self.eagle_model.language_model.model.layers) > select_layer:
+        while select_layer > 0 and len(self.eagle_model.language_model.model.layers) > select_layer:
             self.eagle_model.language_model.model.layers.pop(-1)
 
         self.select_layer = select_layer
+        self.eagle_model.language_model.lm_head = torch.nn.Identity()
         self.set_trainable_parameters(tune_llm, tune_visual)
 
     def set_trainable_parameters(self, tune_llm: bool, tune_visual: bool):
@@ -73,9 +90,14 @@ class EagleBackbone(nn.Module):
             p.requires_grad = True
         if not tune_llm:
             self.eagle_model.language_model.requires_grad_(False)
+            self.eagle_model.language_model.lm_head.requires_grad_(False)
+        else:
+            self.eagle_model.language_model.lm_head.requires_grad_(False)
         if not tune_visual:
             self.eagle_model.vision_model.requires_grad_(False)
             self.eagle_model.mlp1.requires_grad_(False)
+        else:
+            self.eagle_model.vision_model.vision_model.head.requires_grad_(False)
         print(f"Tune backbone llm: {self.tune_llm}")
         print(f"Tune backbone visual: {self.tune_visual}")
         # Check if any parameters are still trainable. If not, print a warning.

@@ -15,7 +15,7 @@
 
 from dataclasses import dataclass, field
 from typing import Tuple
-
+import os
 import numpy as np
 import torch
 import tree
@@ -79,7 +79,7 @@ class GR00T_N1_5(PreTrainedModel):
 
         super().__init__(config)
         self.local_model_path = local_model_path
-        
+
         if isinstance(backbone_type, str) and "qwen" in backbone_type.lower():
             if not "model_name_or_path" in config.backbone_cfg:
                 config.backbone_cfg["model_name_or_path"] = backbone_model_name_or_path
@@ -88,6 +88,7 @@ class GR00T_N1_5(PreTrainedModel):
                 del self.config.backbone_cfg["eagle_path"]
         else:
             self.backbone = EagleBackbone(**config.backbone_cfg)
+
         action_head_cfg = FlowmatchingActionHeadConfig(**config.action_head_cfg)
         self.action_head = FlowmatchingActionHead(action_head_cfg)
 
@@ -95,27 +96,51 @@ class GR00T_N1_5(PreTrainedModel):
         self.action_dim = config.action_dim
         self.compute_dtype = config.compute_dtype
     
-    def update_backbone(self, backbone_model_name_or_path, tune_llm=False, tune_visual=False, select_layer=12):
+    def update_backbone(self, backbone_type, backbone_model_name_or_path, tune_llm=False, tune_visual=False, select_layer=12):
         del self.backbone
-        self.backbone = Qwen2_5_VL_Backbone(
-            model_name_or_path=backbone_model_name_or_path,
-            tune_llm=tune_llm,
-            tune_visual=tune_visual,
-            select_layer=select_layer,
-        )
+        project_to_dim = None
+        if "qwen" in backbone_type:
+            if "7b" in os.environ.get("DEFAULT_EAGLE_PATH", "").lower():
+                project_to_dim = 3584
+            self.backbone = Qwen2_5_VL_Backbone(
+                model_name_or_path=backbone_model_name_or_path,
+                tune_llm=tune_llm,
+                tune_visual=tune_visual,
+                select_layer=select_layer,
+                project_to_dim=project_to_dim,
+                load_from_pretrained=True,
+            )
+        elif "eagle" in backbone_type.lower():
+            if "2_5" in backbone_type.lower():
+                project_to_dim = 3584
+            else:
+                project_to_dim = 1536
+            self.backbone = EagleBackbone(
+                model_name_or_path=backbone_model_name_or_path,
+                tune_llm=tune_llm,
+                tune_visual=tune_visual,
+                select_layer=select_layer,
+                project_to_dim=project_to_dim,
+                load_from_pretrained=True,
+            )
+        else:
+            raise ValueError(f"Unsupported backbone type: {backbone_type}")
         self.config.backbone_cfg["model_name_or_path"] = backbone_model_name_or_path
+        self.config.backbone_cfg["backbone_type"] = backbone_type
+        self.config.backbone_cfg["project_to_dim"] = project_to_dim
+        self.config.backbone_cfg["tune_llm"] = tune_llm
+        self.config.backbone_cfg["tune_visual"] = tune_visual
         if "eagle_path" in self.config.backbone_cfg:
             del self.config.backbone_cfg["eagle_path"]
         self.config.backbone_cfg["select_layer"] = self.backbone.select_layer
-        
-    def update_action_horizon(self, action_horizon):
-        self.action_horizon = action_horizon
-        self.config.action_horizon = action_horizon
-        self.config_class.action_horizon = action_horizon
-        self.action_head.update_action_horizon(action_horizon)
-        self.base_model.config.action_horizon = action_horizon
-        self.base_model.config.action_head_cfg['action_horizon'] = action_horizon
-        print(f"\n================== Update GR00T_N1_5 action_horizon = {action_horizon} ====================\n")
+    
+    def update_action_head(self, config: GR00T_N1_5_Config, dit_num_layers: int):
+        if dit_num_layers != -1:
+            config.action_head_cfg["diffusion_model_cfg"]["num_layers"] = dit_num_layers
+            self.config.action_head_cfg["diffusion_model_cfg"]["num_layers"] = dit_num_layers
+        action_head_cfg = FlowmatchingActionHeadConfig(**config.action_head_cfg)
+        self.action_head = FlowmatchingActionHead(action_head_cfg)
+        print(f"\n================== update_action_head: dit_num_layers={dit_num_layers} ====================\n")
 
     def validate_inputs(self, inputs):
         # NOTE -- this should be handled internally by the model
@@ -193,7 +218,6 @@ class GR00T_N1_5(PreTrainedModel):
         self,
         inputs: dict,
     ) -> BatchFeature:
-        # print(inputs['embodiment_id'].shape, inputs['embodiment_id'].device)
         backbone_inputs, action_inputs = self.prepare_input(inputs)
         backbone_outputs = self.backbone(backbone_inputs)
         action_head_outputs = self.action_head(backbone_outputs, action_inputs)
@@ -256,6 +280,11 @@ class GR00T_N1_5(PreTrainedModel):
         pretrained_model = super().from_pretrained(
             local_model_path, local_model_path=local_model_path, **kwargs
         )
+        
+        pretrained_model.config.backbone_cfg["tune_llm"] = tune_llm
+        pretrained_model.config.backbone_cfg["tune_visual"] = tune_visual
+        pretrained_model.config.action_head_cfg["tune_projector"] = tune_projector
+        pretrained_model.config.action_head_cfg["tune_diffusion_model"] = tune_diffusion_model
 
         pretrained_model.backbone.set_trainable_parameters(
             tune_visual=tune_visual, tune_llm=tune_llm

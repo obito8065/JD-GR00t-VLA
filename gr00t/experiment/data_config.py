@@ -15,8 +15,6 @@
 
 from abc import ABC, abstractmethod
 
-from tensorflow.dtensor.python.config import use_multi_device_mode
-
 from gr00t.data.dataset import ModalityConfig
 from gr00t.data.transform.base import ComposedModalityTransform, ModalityTransform
 from gr00t.data.transform.concat import ConcatTransform
@@ -880,56 +878,58 @@ class AgibotGenie1DataConfig:
 
 
 ###########################################################################################
-###########################################################################################
-
-
-class RealmanRightArm(BaseDataConfig):
-    video_keys = ["video.cam_head_left"]
+class LiberoImageWristDataConfig(BaseDataConfig):
+    video_keys = [
+        "video.image",
+        "video.wrist_image",
+    ]
     state_keys = [
-        "state.arm_right_position_state",
-        "state.arm_right_axangle_state",
-        "state.hand_right_pose_state"
+        "state.position",
+        "state.angle",
+        "state.gripper"
     ]
     action_keys = [
-        "action.arm_right_position_action",
-        "action.arm_right_axangle_action",
-        "action.hand_right_pose_action",
+        "action.position",
+        "action.angle",
+        "action.gripper"
     ]
-    language_keys = ["annotation.human.action.task_description"]
+
+    language_keys = ["annotation.human.task_description"]
     observation_indices = [0]
     action_indices = list(range(16))
 
-    def modality_config(self) -> dict[str, ModalityConfig]:
+    print(f"""
+===========================================
+        use ego-image + wrist-image
+===========================================
+    """)
+
+    def modality_config(self):
         video_modality = ModalityConfig(
             delta_indices=self.observation_indices,
             modality_keys=self.video_keys,
         )
-
         state_modality = ModalityConfig(
             delta_indices=self.observation_indices,
             modality_keys=self.state_keys,
         )
-
         action_modality = ModalityConfig(
             delta_indices=self.action_indices,
             modality_keys=self.action_keys,
         )
-
         language_modality = ModalityConfig(
             delta_indices=self.observation_indices,
             modality_keys=self.language_keys,
         )
-
         modality_configs = {
             "video": video_modality,
             "state": state_modality,
             "action": action_modality,
             "language": language_modality,
         }
-
         return modality_configs
 
-    def transform(self) -> ModalityTransform:
+    def transform(self):
         transforms = [
             # video transforms
             VideoToTensor(apply_to=self.video_keys),
@@ -945,33 +945,25 @@ class RealmanRightArm(BaseDataConfig):
             VideoToNumpy(apply_to=self.video_keys),
             # state transforms
             StateActionToTensor(apply_to=self.state_keys),
-            # TODO: GR1使用sin-cos来变换state,rm暂不需要
-            # StateActionSinCosTransform(apply_to=self.state_keys),
             StateActionTransform(
                 apply_to=self.state_keys,
                 normalization_modes={
-                    "state.arm_right_position_state": "mean_std",
-                    "state.arm_right_axangle_state": "mean_std",
-                    "state.hand_right_pose_state": "mean_std",
+                    "state.position": "mean_std",
+                    "state.angle": "mean_std",
+                    "state.gripper": "min_max",
                 },
-                # TODO: lerobot rm data存储的轴角的标准化参数,无需用欧拉角训练
-                # rotation_tf={
-                #     "state.arm_right_axangle_state": "axangle_to_euler",
-                # }
+                # normalization_modes={key: "min_max" for key in self.state_keys},
             ),
             # action transforms
             StateActionToTensor(apply_to=self.action_keys),
             StateActionTransform(
                 apply_to=self.action_keys,
                 normalization_modes={
-                    "action.arm_right_position_action": "mean_std",
-                    "action.arm_right_axangle_action": "mean_std",
-                    "action.hand_right_pose_action": "mean_std",
+                    "action.position": "mean_std",
+                    "action.angle": "mean_std",
+                    "action.gripper": "min_max",
                 },
-                # TODO: lerobot rm data存储的轴角的标准化参数,无需用欧拉角训练
-                # rotation_tf={
-                #     "action.arm_right_axangle_action": "axangle_to_euler",
-                # }
+                # normalization_modes={key: "min_max" for key in self.action_keys},
             ),
             # concat transforms
             ConcatTransform(
@@ -979,7 +971,6 @@ class RealmanRightArm(BaseDataConfig):
                 state_concat_order=self.state_keys,
                 action_concat_order=self.action_keys,
             ),
-            # model-specific transform
             GR00TTransform(
                 state_horizon=len(self.observation_indices),
                 action_horizon=len(self.action_indices),
@@ -987,67 +978,65 @@ class RealmanRightArm(BaseDataConfig):
                 max_action_dim=32,
             ),
         ]
+
         return ComposedModalityTransform(transforms=transforms)
 
-class RealmanMultiImg(BaseDataConfig):
+
+class LiberoImageDataConfig(BaseDataConfig):
     video_keys = [
-        "video.cam_head_left",
+        "video.image",
     ]
     state_keys = [
-        "state.arm_right_position_state",
-        "state.arm_right_axangle_state",
-        "state.hand_right_pose_state"
+        "state.position",
+        "state.angle",
+        "state.gripper"
     ]
     action_keys = [
-        "action.arm_right_position_action",
-        "action.arm_right_axangle_action",
-        "action.hand_right_pose_action",
+        "action.position",
+        "action.angle",
+        "action.gripper"
     ]
-    language_keys = ["annotation.human.action.task_description"]
+
+    language_keys = ["annotation.human.task_description"]
     observation_indices = [0]
     action_indices = list(range(16))
 
-    def update_action_indices(self, action_horizon):
-        self.action_indices = list(range(action_horizon))
+    print(f"""
+===========================================
+           only use ego-image
+===========================================
+    """)
 
-    def modality_config(self) -> dict[str, ModalityConfig]:
+    def modality_config(self):
         video_modality = ModalityConfig(
             delta_indices=self.observation_indices,
             modality_keys=self.video_keys,
         )
-
         state_modality = ModalityConfig(
             delta_indices=self.observation_indices,
             modality_keys=self.state_keys,
         )
-
         action_modality = ModalityConfig(
             delta_indices=self.action_indices,
             modality_keys=self.action_keys,
         )
-
         language_modality = ModalityConfig(
             delta_indices=self.observation_indices,
             modality_keys=self.language_keys,
         )
-
         modality_configs = {
             "video": video_modality,
             "state": state_modality,
             "action": action_modality,
             "language": language_modality,
         }
-
         return modality_configs
 
-    def transform(self) -> ModalityTransform:
+    def transform(self):
         transforms = [
             # video transforms
-            VideoToTensor(
-                apply_to=self.video_keys,
-                use_multi_size_img=True,
-            ),
-            # VideoCrop(apply_to=self.video_keys, scale=0.95),
+            VideoToTensor(apply_to=self.video_keys),
+            VideoCrop(apply_to=self.video_keys, scale=0.95),
             VideoResize(apply_to=self.video_keys, height=224, width=224, interpolation="linear"),
             VideoColorJitter(
                 apply_to=self.video_keys,
@@ -1059,33 +1048,25 @@ class RealmanMultiImg(BaseDataConfig):
             VideoToNumpy(apply_to=self.video_keys),
             # state transforms
             StateActionToTensor(apply_to=self.state_keys),
-            # TODO: GR1使用sin-cos来变换state,rm暂不需要
-            # StateActionSinCosTransform(apply_to=self.state_keys),
             StateActionTransform(
                 apply_to=self.state_keys,
                 normalization_modes={
-                    "state.arm_right_position_state": "mean_std",
-                    "state.arm_right_axangle_state": "mean_std",
-                    "state.hand_right_pose_state": "mean_std",
+                    "state.position": "mean_std",
+                    "state.angle": "mean_std",
+                    "state.gripper": "min_max",
                 },
-                # TODO: lerobot rm data存储的轴角的标准化参数,无需用欧拉角训练
-                # rotation_tf={
-                #     "state.arm_right_axangle_state": "axangle_to_euler",
-                # }
+                # normalization_modes={key: "min_max" for key in self.state_keys},
             ),
             # action transforms
             StateActionToTensor(apply_to=self.action_keys),
             StateActionTransform(
                 apply_to=self.action_keys,
                 normalization_modes={
-                    "action.arm_right_position_action": "mean_std",
-                    "action.arm_right_axangle_action": "mean_std",
-                    "action.hand_right_pose_action": "mean_std",
+                    "action.position": "mean_std",
+                    "action.angle": "mean_std",
+                    "action.gripper": "min_max",
                 },
-                # TODO: lerobot rm data存储的轴角的标准化参数,无需用欧拉角训练
-                # rotation_tf={
-                #     "action.arm_right_axangle_action": "axangle_to_euler",
-                # }
+                # normalization_modes={key: "min_max" for key in self.action_keys},
             ),
             # concat transforms
             ConcatTransform(
@@ -1093,7 +1074,6 @@ class RealmanMultiImg(BaseDataConfig):
                 state_concat_order=self.state_keys,
                 action_concat_order=self.action_keys,
             ),
-            # model-specific transform
             GR00TTransform(
                 state_horizon=len(self.observation_indices),
                 action_horizon=len(self.action_indices),
@@ -1101,7 +1081,9 @@ class RealmanMultiImg(BaseDataConfig):
                 max_action_dim=32,
             ),
         ]
+
         return ComposedModalityTransform(transforms=transforms)
+
 
 ###########################################################################################
 
@@ -1118,6 +1100,8 @@ DATA_CONFIG_MAP = {
     "unitree_g1_full_body": UnitreeG1FullBodyDataConfig(),
     "oxe_droid": OxeDroidDataConfig(),
     "agibot_genie1": AgibotGenie1DataConfig(),
-    "realman_rightarm": RealmanRightArm(),
-    "realman_multiimg": RealmanMultiImg(),
+    #############################################
+    "libero_image_wrist": LiberoImageWristDataConfig(),
+    "libero_image": LiberoImageDataConfig(),
+    #############################################
 }

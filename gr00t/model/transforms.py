@@ -13,6 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import os
 import random
 import re
 from typing import Any, Dict, List, Optional
@@ -32,6 +33,7 @@ from gr00t.data.schema import DatasetMetadata
 from gr00t.data.transform.base import InvertibleModalityTransform
 
 from .backbone.eagle_backbone import DEFAULT_EAGLE_PATH
+from qwen_vl_utils import process_vision_info
 
 
 def formalize_language(language: str) -> str:
@@ -203,11 +205,7 @@ class GR00TTransform(InvertibleModalityTransform):
                 eagle_conversation, tokenize=False, add_generation_prompt=True
             )
         ]
-
-        # TODO
-        # image_inputs, video_inputs = self.eagle_processor.process_vision_info(eagle_conversation)
-        from qwen_vl_utils import process_vision_info
-        image_inputs, video_inputs = process_vision_info(eagle_conversation)
+        image_inputs, video_inputs = self._process_vision_info(eagle_conversation)
         eagle_content = {
             "image_inputs": image_inputs,
             "video_inputs": video_inputs,
@@ -216,6 +214,13 @@ class GR00TTransform(InvertibleModalityTransform):
         inputs = {}
         inputs["eagle_content"] = eagle_content
         return inputs
+    
+    def _process_vision_info(self, eagle_conversation):
+        # TODO
+        if "eagle" in DEFAULT_EAGLE_PATH.lower():
+            # Use the eagle processor to process the vision info
+            return self.eagle_processor.process_vision_info(eagle_conversation)
+        return process_vision_info(eagle_conversation)
 
     def _prepare_video(self, data: dict):
         """Process, stack, and pad images from data['video']."""

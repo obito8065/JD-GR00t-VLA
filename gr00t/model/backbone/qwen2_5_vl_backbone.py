@@ -33,6 +33,8 @@ class Qwen2_5_VL_Backbone(nn.Module):
         load_bf16: bool = False,
         eagle_path: str | None = None,
         project_to_dim: int = None,
+        backbone_type: str | None = None,
+        load_from_pretrained: bool = False,
     ):
         """
         Args:
@@ -43,18 +45,27 @@ class Qwen2_5_VL_Backbone(nn.Module):
         assert not reproject_vision, "Reproject vision is not implemented here, set to False"
 
         config = AutoConfig.from_pretrained(model_name_or_path, trust_remote_code=True)
-        self.model = Qwen2_5_VLForConditionalGeneration(config)
-        # self.model = Qwen2_5_VLForConditionalGeneration.from_pretrained(model_name_or_path, trust_remote_code=True)
-
+        if load_from_pretrained:
+            # Load the model from a pretrained checkpoint
+            print(f"\n================== Load from pretrained ====================\n")
+            self.model = Qwen2_5_VLForConditionalGeneration.from_pretrained(
+                model_name_or_path, trust_remote_code=True
+            )
+        else:
+            print(f"\n================== Load from config ====================\n")
+            self.model = Qwen2_5_VLForConditionalGeneration(config)
+        
+        self.model.lm_head = torch.nn.Identity()
+        
         if project_to_dim is not None:
-            self.linear = torch.nn.Linear(2048, project_to_dim)
+            self.linear = torch.nn.Linear(project_to_dim, 2048)
         else:
             self.linear = torch.nn.Identity()
     
         # needed since we don't use these layers. Also saves compute
         while select_layer > 0 and len(self.model.model.layers) > select_layer:
             self.model.model.layers.pop(-1)
-
+        
         self.select_layer = select_layer
         self.set_trainable_parameters(tune_llm, tune_visual)
 
@@ -65,6 +76,8 @@ class Qwen2_5_VL_Backbone(nn.Module):
             p.requires_grad = True
         if not tune_llm:
             self.model.model.requires_grad_(False)
+            self.model.lm_head.requires_grad_(False)
+        else:
             self.model.lm_head.requires_grad_(False)
         if not tune_visual:
             self.model.visual.requires_grad_(False)

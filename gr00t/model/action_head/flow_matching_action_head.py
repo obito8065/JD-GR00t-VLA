@@ -212,11 +212,6 @@ class FlowmatchingActionHead(nn.Module):
         self.config = config
         self.set_trainable_parameters(config.tune_projector, config.tune_diffusion_model)
 
-    def update_action_horizon(self, action_horizon):
-        self.action_horizon = action_horizon
-        self.config.action_horizon = action_horizon
-        print(f"\n================== Update FlowmatchingActionHead action_horizon = {action_horizon} ====================\n")
-
     def set_trainable_parameters(self, tune_projector: bool, tune_diffusion_model: bool):
         self.tune_projector = tune_projector
         self.tune_diffusion_model = tune_diffusion_model
@@ -328,8 +323,8 @@ class FlowmatchingActionHead(nn.Module):
             action_features = action_features + pos_embs
 
         # Join vision, language, state and action embedding along sequence dimension.
-        sa_embs = torch.cat((state_features, action_features), dim=1)
-        vl_embs = vl_embeds
+        sa_embs = torch.cat((state_features, action_features), dim=1)   # [B, 1+action_horizon=17, 1536]
+        vl_embs = vl_embeds # [B, S, 2048]
         vl_attn_mask = backbone_output.backbone_attention_mask
 
         model_output = self.model(
@@ -338,10 +333,9 @@ class FlowmatchingActionHead(nn.Module):
             encoder_attention_mask=vl_attn_mask,
             timestep=t_discretized,
             return_all_hidden_states=False,  # NOTE (YL): not using flare now
-        )
-        pred = self.action_decoder(model_output, embodiment_id)
-        pred_actions = pred[:, -actions.shape[1] :]
-
+        )   # [B, 1+action_horizon, 1024]
+        pred = self.action_decoder(model_output, embodiment_id) # [B, 1+action_horizon=17, action_dim=32]
+        pred_actions = pred[:, -actions.shape[1] :] # [B, action_horizon=16, action_dim=32]        
         # Slice out only the action portion of pred and target.
         action_mask = action_input.action_mask
         loss = F.mse_loss(pred_actions, velocity, reduction="none") * action_mask

@@ -70,7 +70,6 @@ class Gr00tPolicy(BasePolicy):
         modality_transform: ComposedModalityTransform,
         denoising_steps: Optional[int] = None,
         device: Union[int, str] = "cuda" if torch.cuda.is_available() else "cpu",
-        action_horizon=None,
         backbone_type=None,
     ):
         """
@@ -108,10 +107,6 @@ class Gr00tPolicy(BasePolicy):
 
         # Load model
         self._load_model(model_path, backbone_type=backbone_type)
-
-        if action_horizon is not None:
-            self.model.update_action_horizon(action_horizon)
-
         # Load transforms
         self._load_metadata(self.model_path / "experiment_cfg")
         # Load horizons
@@ -158,12 +153,14 @@ class Gr00tPolicy(BasePolicy):
         e.g. obs = {
             "video.<>": np.ndarray,  # (T, H, W, C)
             "state.<>": np.ndarray, # (T, D)
+            "annotation.<>": np.ndarray, # (T, )
         }
 
         or with batched input:
         e.g. obs = {
             "video.<>": np.ndarray,, # (B, T, H, W, C)
             "state.<>": np.ndarray, # (B, T, D)
+            "annotation.<>": np.ndarray, # (B, T, )
         }
 
         Returns:
@@ -173,6 +170,12 @@ class Gr00tPolicy(BasePolicy):
         is_batch = self._check_state_is_batched(observations)
         if not is_batch:
             observations = unsqueeze_dict_values(observations)
+        
+        # NOTE(YL): ensure keys are all in numpy array
+        for k, v in observations.items():
+            if not isinstance(v, np.ndarray):
+                observations[k] = np.array(v)
+                
         # Apply transforms
         normalized_input = self.apply_transforms(observations)
 
