@@ -172,3 +172,14 @@ class DualBrainTrainer(transformers.Trainer):
                 os.path.join(resume_from_checkpoint, TRAINER_STATE_NAME)
             )
         return super().train(resume_from_checkpoint, trial, ignore_keys_for_eval, **kwargs)
+
+    # 测试数据集代码: 
+    # - gr00t/model/transforms.py 
+    #       def collate(features: List[dict], eagle_processor) -> dict:
+    #           return features
+    # import torch.nn as nn
+    # from typing import TYPE_CHECKING, Any, Callable, Optional, Union
+    # def training_step(
+    #     self, model: nn.Module, inputs: dict[str, Union[torch.Tensor, Any]], num_items_in_batch=None
+    # ) -> torch.Tensor:
+    #     return torch.tensor(1.0, device=model.device)

@@ -1423,9 +1423,20 @@ class UnifiedRobotDataConfig(BaseDataConfig):
         """
         self.dataset_type = dataset_type
         if dataset_type in [
-            "berkeley_fanuc_manipulation", "jaco_play",
-        ]:
-            self.video_keys = ["video.image", "video.image_wrist"]
+            'austin_buds_dataset_converted_externally_to_rlds_lerobot', 
+            'austin_sailor_dataset_converted_externally_to_rlds_lerobot', 
+            'bc_z_lerobot', 'berkeley_autolab_ur5_lerobot', 
+            'berkeley_fanuc_manipulation_lerobot', 'brdbench_20_lerobot', 
+            'bridge_orig_lerobot', 
+            'dlr_edan_shared_control_converted_externally_to_rlds_lerobot', 
+            'droid_lerobot', 'fractal20220817_data_lerobot', 
+            'iamlab_cmu_pickup_insert_converted_externally_to_rlds_lerobot', 
+            'jaco_play_lerobot', 'roboset_lerobot', 'roboturk_lerobot', 
+            'stanford_hydra_dataset_converted_externally_to_rlds_lerobot', 
+            'taco_play_lerobot', 'toto_lerobot', 
+            'ucsd_kitchen_dataset_converted_externally_to_rlds_lerobot', 
+            'utaustin_mutex_lerobot', 'viola_lerobot']:
+            self.video_keys = ["video.image"]
             self.state_keys = ["state.arm", "state.gripper"]
             self.action_keys = ["action.arm", "action.gripper"]
             self.language_keys = ["annotation.human.task_description"]
@@ -1530,3 +1541,50 @@ DATA_CONFIG_MAP = {
     # "libero_single_future": LiberoSingleImgLatentDataConfig(),
     #############################################
 }
+
+
+DATASET_WEIGHTS = {
+    'austin_buds_dataset_converted_externally_to_rlds_lerobot':     2.0,
+    'austin_sailor_dataset_converted_externally_to_rlds_lerobot':   0.5,
+    'bc_z_lerobot':                                                 0.2,
+    'berkeley_autolab_ur5_lerobot':                                 1.0,
+    'berkeley_fanuc_manipulation_lerobot':                          1.0,
+    'brdbench_20_lerobot':                                          1.0,
+    'bridge_orig_lerobot':                                          0.8,
+    'dlr_edan_shared_control_converted_externally_to_rlds_lerobot': 3.0,
+    'droid_lerobot':                                                0.02,
+    'fractal20220817_data_lerobot':                                 0.4,
+    'iamlab_cmu_pickup_insert_converted_externally_to_rlds_lerobot':1.0,
+    'jaco_play_lerobot':                                            1.0,
+    'roboset_lerobot':                                              0.6,
+    'roboturk_lerobot':                                             1.0,
+    'stanford_hydra_dataset_converted_externally_to_rlds_lerobot':  0.8,
+    'taco_play_lerobot':                                            1.0,
+    'toto_lerobot':                                                 0.5,
+    'ucsd_kitchen_dataset_converted_externally_to_rlds_lerobot':    3.0,
+    'utaustin_mutex_lerobot':                                       0.5,
+    'viola_lerobot':                                                1.0,
+}
+
+# DATASET_WEIGHTS = {
+#     'austin_buds_dataset_converted_externally_to_rlds_lerobot':     1.0,
+#     'austin_sailor_dataset_converted_externally_to_rlds_lerobot':   1.0,
+#     'bc_z_lerobot':                                                 1.0,
+#     'berkeley_autolab_ur5_lerobot':                                 1.0,
+#     'berkeley_fanuc_manipulation_lerobot':                          1.0,
+#     'brdbench_20_lerobot':                                          1.0,
+#     'bridge_orig_lerobot':                                          1.0,
+#     'dlr_edan_shared_control_converted_externally_to_rlds_lerobot': 1.0,
+#     'droid_lerobot':                                                0.02,
+#     'fractal20220817_data_lerobot':                                 1.0,
+#     'iamlab_cmu_pickup_insert_converted_externally_to_rlds_lerobot':1.0,
+#     'jaco_play_lerobot':                                            1.0,
+#     'roboset_lerobot':                                              1.0,
+#     'roboturk_lerobot':                                             1.0,
+#     'stanford_hydra_dataset_converted_externally_to_rlds_lerobot':  1.0,
+#     'taco_play_lerobot':                                            1.0,
+#     'toto_lerobot':                                                 1.0,
+#     'ucsd_kitchen_dataset_converted_externally_to_rlds_lerobot':    1.0,
+#     'utaustin_mutex_lerobot':                                       1.0,
+#     'viola_lerobot':                                                1.0,
+# }

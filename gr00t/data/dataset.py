@@ -150,6 +150,8 @@ class LeRobotSingleDataset(Dataset):
             self.tag = embodiment_tag
 
         self._metadata = self._get_metadata(EmbodimentTag(self.tag))
+        # import ipdb;ipdb.set_trace()
+        # 轨迹ID的列表, 轨迹长度的列表
         self._trajectory_ids, self._trajectory_lengths = self._get_trajectories()
         self._all_steps = self._get_all_steps()
         self._modality_keys = self._get_modality_keys()
@@ -528,6 +530,7 @@ class LeRobotSingleDataset(Dataset):
 
     def set_transforms_metadata(self, metadata: DatasetMetadata):
         """Set the metadata for the transforms. This is useful for transforms that need to know the metadata, such as the normalization values."""
+        # import ipdb;ipdb.set_trace()
         self.transforms.set_metadata(metadata)
 
     def set_epoch(self, epoch: int):
@@ -569,6 +572,11 @@ class LeRobotSingleDataset(Dataset):
             data_item['eagle_content']['text_list'][0] = data_item['eagle_content']['text_list'][0].replace('<image-2>','')
 
         return data_item
+
+    def debug_get_item(self, index: int):
+        trajectory_id, base_index = self.all_steps[index]
+        items = self.get_step_data(trajectory_id, base_index)
+        return items
 
     def get_step_data(self, trajectory_id: int, base_index: int) -> dict:
         """Get the RAW data for a single step in a trajectory. No transforms are applied.
@@ -1014,6 +1022,8 @@ class LeRobotMixtureDataset(Dataset):
         metadata_config: dict = {
             "percentile_mixing_method": "min_max",
         },
+        merge_metadata=True, # 预训练时, merge_metadata=False
+        pretrain=False, # 是否开启预训练.
     ):
         """
         Initialize the mixture dataset.
@@ -1037,6 +1047,7 @@ class LeRobotMixtureDataset(Dataset):
         self.seed = seed
         self.mode = mode
 
+        self.raw_sampling_weights = np.array(dataset_sampling_weights)
         # Set properties for sampling
 
         # 1. Dataset lengths
@@ -1049,18 +1060,29 @@ class LeRobotMixtureDataset(Dataset):
         self._dataset_sampling_weights /= self._dataset_sampling_weights.sum()
 
         print("##############################################################")
-        print(f"# Mixture Dataset Lengths: {self._dataset_lengths.sum()} samples")
+        print(f"# Raw Dataset Lengths: {self._dataset_lengths.sum()} samples")
+        sampling_lengths = 0
         for idx, dataset_item in enumerate(data_mixture):
             dataset_name_ = dataset_item[0].dataset_name
-            dataset_sampling_weight_ = self._dataset_sampling_weights[idx]
+            dataset_sampling_weight_ = self._dataset_sampling_weights[idx] * 100 # sw %
             dataset_len_ = len(dataset_item[0])
-            print(f"## [{dataset_name_}]: \t sampling weight={dataset_sampling_weight_:.4f}, sub-dataset length={dataset_len_}")
+            dataset_name_ = dataset_name_.replace("_lerobot", "").replace("_converted_externally_to_rlds","")
+            # sw: Sampling Weight, len: sub-dataset length, swlen: 采样数据集的长度
+            sw = dataset_sampling_weight_
+            swlen = dataset_len_*dataset_sampling_weights[idx]
+            weight = dataset_sampling_weights[idx]
+            print(f"## [{dataset_name_:<28}] len={dataset_len_:>10}, sw={sw:>6.2f}%, swlen={swlen:>8.0f}, weight={weight}")
+            sampling_lengths += int(swlen)
+            # print(f"## [{dataset_name_}]: \t sampling weight={dataset_sampling_weight_:.4f}, sub-dataset length={dataset_len_}")
+        print(f"# Mixture Dataset Sampling Lengths: {sampling_lengths} samples")
         print("##############################################################")
 
         # 3. Trajectory sampling weights
         self._trajectory_sampling_weights: list[np.ndarray] = []
         for dataset in self.datasets:
             trajectory_sampling_weights = np.ones(len(dataset.trajectory_lengths))
+            # if self.balance_trajectory_weights=True: 每个轨迹的步长的采样率不一样,步长多的应该多采样,才能完整遍历到,每个步长被训练的频率均等.
+            # if self.balance_trajectory_weights=False: 每个轨迹的采样率一致,那么短的轨迹和长的轨迹同时被采样到,在总的步长不变时,短的轨迹可能会被多采样,也就是不管轨迹长度,每种轨迹被训练的频率均等
             if self.balance_trajectory_weights:
                 trajectory_sampling_weights *= dataset.trajectory_lengths
             trajectory_sampling_weights /= trajectory_sampling_weights.sum()
@@ -1076,7 +1098,18 @@ class LeRobotMixtureDataset(Dataset):
         # Set the epoch and sample the first epoch
         self.set_epoch(0)
 
-        self.update_metadata(metadata_config)
+        if merge_metadata:
+            print(f"############ merge multi-dataset metadata ##############")
+            self.update_metadata(metadata_config)
+        else:
+            self.update_pretrain_metadata(metadata_config)
+            print(f"############ !!! DONOT merge multi-dataset metadata ##############")
+
+        self.pretrain = pretrain
+        if self.pretrain:
+            self.current_epoch = -1
+            self.total_samples = sampling_lengths
+            self.precomputed_samples = self.prepare_precomputed_samples()
 
     @property
     def dataset_lengths(self) -> np.ndarray:
@@ -1117,6 +1150,69 @@ class LeRobotMixtureDataset(Dataset):
         self.epoch = epoch
         # self.sampled_steps = self.sample_epoch()
 
+    def prepare_precomputed_samples(self):
+        """预计算混合索引序列，支持权重倍数复制和子采样。"""
+        # epoch-sensitive种子（若无hashlib，可用简单替换）
+        try:
+            from hashlib import sha256
+            def safe_hash(tup):
+                return int(sha256(str(tup).encode()).hexdigest(), 16) % (2**64)
+        except ImportError:
+            def safe_hash(tup):
+                return (self.epoch * 1000000 + self.seed) % (2**64)  # 备用简单哈希
+
+        seed = safe_hash((self.epoch, self.seed))
+        rng = np.random.default_rng(seed)
+
+        # 使用原始权重计算
+        total_steps_per_ds = self.dataset_lengths
+
+        precomputed = []
+        for ds_idx, dataset in tqdm(enumerate(self.datasets), desc="Processing datasets", total=len(self.datasets)):
+        # for ds_idx, dataset in enumerate(self.datasets):
+            raw_weight = self.raw_sampling_weights[ds_idx]
+            len_ds = total_steps_per_ds[ds_idx]
+            samples_per_ds = round(len_ds * raw_weight)
+
+            if samples_per_ds == 0:
+                continue
+
+            traj_lengths = np.array(dataset.trajectory_lengths)
+            traj_cumsum = np.cumsum(traj_lengths)
+            total_steps = traj_cumsum[-1]  # 应等于len_ds
+
+            full_copies = samples_per_ds // total_steps
+            remainder = samples_per_ds % total_steps
+
+            # 完整拷贝部分：多次添加全索引列表（无重复）
+            for _ in range(full_copies):
+                flat_indices = np.arange(total_steps)
+                for flat_idx in flat_indices:
+                    traj_idx = np.searchsorted(traj_cumsum, flat_idx, side='right')
+                    base_index = flat_idx - (traj_cumsum[traj_idx - 1] if traj_idx > 0 else 0)
+                    traj_id = dataset.trajectory_ids[traj_idx]
+                    precomputed.append((dataset, traj_id, base_index))
+
+            # 余数部分：无放回加权采样
+            if remainder > 0:
+                if self.balance_trajectory_weights:
+                    step_weights = np.ones(total_steps) / total_steps
+                else:
+                    step_weights = np.concatenate(
+                        [np.full(length, 1.0 / (len(traj_lengths) * length)) for length in traj_lengths if length > 0]
+                    )
+                flat_indices = rng.choice(total_steps, size=remainder, replace=False, p=step_weights)
+                for flat_idx in flat_indices:
+                    traj_idx = np.searchsorted(traj_cumsum, flat_idx, side='right')
+                    base_index = flat_idx - (traj_cumsum[traj_idx - 1] if traj_idx > 0 else 0)
+                    traj_id = dataset.trajectory_ids[traj_idx]
+                    precomputed.append((dataset, traj_id, base_index))
+
+        # 整体随机打乱，确保混合均匀分布
+        rng.shuffle(precomputed)
+        return precomputed
+
+
     def sample_step(self, index: int) -> tuple[LeRobotSingleDataset, int, int]:
         """Sample a single step from the dataset."""
         # return self.sampled_steps[index]
@@ -1148,8 +1244,31 @@ class LeRobotMixtureDataset(Dataset):
         Returns:
             dict: The data for the trajectory and start index.
         """
-        dataset, trajectory_name, step = self.sample_step(index)
-        return dataset.transforms(dataset.get_step_data(trajectory_name, step))
+        # 每个子数据集单独使用各自的metadata和transforms
+        # if self.pretrain:
+        #     dataset, trajectory_name, step = self.precomputed_samples[index]
+        # else:
+        #     dataset, trajectory_name, step = self.sample_step(index)
+        # return dataset.transforms(dataset.get_step_data(trajectory_name, step))
+
+        # 每个子数据集单独使用各自的metadata和transforms
+        while True:
+            if self.pretrain:
+                dataset, trajectory_name, step = self.precomputed_samples[index]
+            else:
+                dataset, trajectory_name, step = self.sample_step(index)
+            try:
+                data_item = dataset.get_step_data(trajectory_name, step)
+                data_item = dataset.transforms(data_item) 
+                break
+            except Exception as e:
+                # with open('bugs/pretrain_debug.txt', 'a') as f: 
+                #     f.write(f"{dataset.dataset_name}, {trajectory_name}, {step}, {e}\n")
+                print(f"{dataset.dataset_name}, {trajectory_name}, {step}, {e}\n")
+                index += 1
+                if index >= len(self):
+                    raise IndexError("Failed to retrieve data item after multiple attempts.")
+        return data_item
 
     def __len__(self) -> int:
         """Get the length of a single epoch in the mixture.
@@ -1162,11 +1281,14 @@ class LeRobotMixtureDataset(Dataset):
         # train dataloader length: 6680
         # train dataset length: 427500
         # 如果balance: train dataloader length: 3351 train dataset length: 214408
-        return int(
-            (self.dataset_lengths / self.dataset_sampling_weights)[
-                self.primary_dataset_indices
-            ].max()
-        )
+        if self.pretrain:
+            return len(self.precomputed_samples)
+        else:
+            return int(
+                (self.dataset_lengths / self.dataset_sampling_weights)[
+                    self.primary_dataset_indices
+                ].max()
+            )
 
     @staticmethod
     def compute_overall_statistics(
@@ -1351,3 +1473,16 @@ class LeRobotMixtureDataset(Dataset):
             )
         for dataset in self.datasets:
             dataset.set_transforms_metadata(self.merged_metadata[dataset.tag])
+
+    def update_pretrain_metadata(self, metadata_config: dict) -> None:
+        
+        self.tag = EmbodimentTag.NEW_EMBODIMENT.value
+        self.merged_metadata: dict[str, DatasetMetadata] = {}
+        # Group metadata by tag
+        all_metadatas: dict[str, list[DatasetMetadata]] = {}
+        for dataset in self.datasets:
+            dataset_name = dataset.dataset_name
+
+            self.merged_metadata[dataset_name] = dataset.metadata
+        
+        # import ipdb;ipdb.set_trace()

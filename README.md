@@ -19,3 +19,5 @@ ft_vlm_flow.sh              # 在睿尔曼1k上微调VLA模型(训练LLM+Action 
 inference_rm.sh             # 睿尔曼真机推理代码(4090GPU主机)
 ```
 - [旧脚本备份路径](./commands/README.md)
+
+## 预训练

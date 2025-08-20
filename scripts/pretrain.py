@@ -13,12 +13,12 @@ from transformers import TrainingArguments
 
 from gr00t.data.dataset import LeRobotMixtureDataset, LeRobotSingleDataset
 from gr00t.data.schema import EmbodimentTag
-from gr00t.experiment.data_config import DATA_CONFIG_MAP, UnifiedRobotDataConfig
+from gr00t.experiment.data_config import DATA_CONFIG_MAP, UnifiedRobotDataConfig, DATASET_WEIGHTS
 from gr00t.experiment.runner import TrainRunner
 from gr00t.model.gr00t_n1 import GR00T_N1_5
 from gr00t.model.transforms import EMBODIMENT_TAG_MAPPING
 from gr00t.utils.peft import get_lora_model
-
+import multiprocessing
 
 @dataclass
 class ArgsConfig:
@@ -129,6 +129,8 @@ class ArgsConfig:
 
     reinitialize_action_head: bool = False # 重新初始化DiT
 
+    merge_metadata: bool = False # 预训练不合并多个数据集的metadata
+
 #####################################################################################
 # main training function
 #####################################################################################
@@ -166,7 +168,7 @@ def main(config: ArgsConfig):
         for p in config.dataset_path:
             assert os.path.exists(p), f"Dataset path {p} does not exist"
 
-            dataset_type = Path(p).stem.replace('_lerobot', '')
+            dataset_type = Path(p).stem # .replace('_lerobot', '')
 
             # 1.1 modality configs and transforms
             data_config_cls = UnifiedRobotDataConfig(dataset_type=dataset_type)
@@ -184,11 +186,19 @@ def main(config: ArgsConfig):
             )
             single_datasets.append(dataset)
 
+        data_mixture = []
+        for sub_dataset in single_datasets:
+            dataset_weight = DATASET_WEIGHTS[sub_dataset.dataset_name]
+            data_mixture.append(
+                (sub_dataset, dataset_weight)
+            )
+
         train_dataset = LeRobotMixtureDataset(
-            data_mixture=[
-                (dataset, 1.0)  # we will use equal weights for all datasets
-                for dataset in single_datasets
-            ],
+            # data_mixture=[
+            #     (dataset, 1.0)  # we will use equal weights for all datasets
+            #     for dataset in single_datasets
+            # ],
+            data_mixture=data_mixture,
             mode="train",
             balance_dataset_weights=config.balance_dataset_weights,
             balance_trajectory_weights=config.balance_trajectory_weights,
@@ -196,6 +206,8 @@ def main(config: ArgsConfig):
             metadata_config={
                 "percentile_mixing_method": "weighted_average",
             },
+            merge_metadata=config.merge_metadata,
+            pretrain=True,
         )
         print(f"Loaded {len(single_datasets)} datasets, with {config.dataset_path} ")
 
@@ -277,6 +289,7 @@ enable_last_action_tokens={config.enable_last_action_tokens}
         ddp_find_unused_parameters=config.ddp_find_unused_parameters,
         ddp_bucket_cap_mb=100,
         torch_compile_mode=None,
+        use_cpu=False,
     )
 
     # 2.2 run experiment
