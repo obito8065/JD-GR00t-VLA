@@ -364,7 +364,10 @@ class GR00T_N1_5(PreTrainedModel):
 
         # Use Qwen2.5-VL as VLM, Re-init Action Head (DiT)
         pretrained_model = GR00T_N1_5(
-            config=pretrained_config, local_model_path=local_model_path, **kwargs
+            config=pretrained_config, local_model_path=local_model_path,
+            backbone_type=kwargs['backbone_type'],
+            backbone_model_name_or_path=kwargs['backbone_model_name_or_path'],
+            select_layer=kwargs['select_layer'],
         )
 
         pretrained_model.config.backbone_cfg["model_name_or_path"] = kwargs['backbone_model_name_or_path']
@@ -382,22 +385,6 @@ class GR00T_N1_5(PreTrainedModel):
         pretrained_model.backbone.set_trainable_parameters(
             tune_visual=tune_visual, tune_llm=tune_llm
         )
-
-        # if reinitialize_action_head:
-        #     # Reinitialize the action head with random parameters
-        #     action_head_cfg = FlowmatchingActionHeadConfig(**pretrained_model.config.action_head_cfg)
-        #     pretrained_model.action_head = FlowmatchingActionHead(
-        #         action_head_cfg
-        #     )
-        #     pretrained_model.action_head.set_trainable_parameters(
-        #         tune_projector=True, tune_diffusion_model=True
-        #     )
-        #     print(f"############# Random init Action Head (DiT) #############")
-        # else:
-        #     pretrained_model.action_head.set_trainable_parameters(
-        #         tune_projector=tune_projector, tune_diffusion_model=tune_diffusion_model
-        #     )
-        #     print(f"######## Action Head (DiT) Use Pretrained Params ########")
 
         return pretrained_model
 

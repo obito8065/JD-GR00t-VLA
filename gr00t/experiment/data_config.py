@@ -1253,7 +1253,7 @@ class LiberoSingleImgDataConfig(BaseDataConfig):
         }
         return modality_configs
 
-    def transform(self):
+    def transform(self, use_qwen_vl=False, qwen_path="") -> ModalityTransform:
         print(f"""
 ===========================================
            only use ego-image
@@ -1307,6 +1307,17 @@ class LiberoSingleImgDataConfig(BaseDataConfig):
                 max_action_dim=32,
             ),
         ]
+
+        if use_qwen_vl:
+            transforms.pop()
+            qwen_vla_transform = QwenVLATransform(
+                state_horizon=len(self.observation_indices),
+                action_horizon=len(self.action_indices),
+                max_state_dim=64,
+                max_action_dim=32,
+            )
+            qwen_vla_transform.update_eagle_processor(qwen_path=qwen_path)
+            transforms.append(qwen_vla_transform)
 
         return ComposedModalityTransform(transforms=transforms)
 
@@ -1356,7 +1367,7 @@ class LiberoSingleImgLatentDataConfig(BaseDataConfig):
         }
         return modality_configs
 
-    def transform(self):
+    def transform(self, use_qwen_vl=False, qwen_path="") -> ModalityTransform:
         print(f"""
 ===========================================
            only use ego-image
@@ -1410,6 +1421,17 @@ class LiberoSingleImgLatentDataConfig(BaseDataConfig):
                 max_action_dim=32,
             ),
         ]
+
+        if use_qwen_vl:
+            transforms.pop()
+            qwen_vla_transform = QwenVLATransform(
+                state_horizon=len(self.observation_indices),
+                action_horizon=len(self.action_indices),
+                max_state_dim=64,
+                max_action_dim=32,
+            )
+            qwen_vla_transform.update_eagle_processor(qwen_path=qwen_path)
+            transforms.append(qwen_vla_transform)
 
         return ComposedModalityTransform(transforms=transforms)
 
