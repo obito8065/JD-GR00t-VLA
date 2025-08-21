@@ -131,6 +131,19 @@ class ArgsConfig:
 
     merge_metadata: bool = False # 预训练不合并多个数据集的metadata
 
+    ########### qwen2.5-vl ##############
+    backbone_type: str = "eagle"
+    """VLM backbone. ["eagle", qwen2_5_vl]"""
+
+    backbone_model_name_or_path: str = None
+    """Model name or path for VLM backbone."""
+
+    select_layer: int = 12
+    """Layer index for VLM feature."""
+
+    dit_num_layers: int = -1
+    """Layer num for DiT. -1 means use the default setting (16)."""
+
 #####################################################################################
 # main training function
 #####################################################################################
@@ -146,13 +159,15 @@ def main(config: ArgsConfig):
     # ------------ step 1: load dataset ------------
     embodiment_tag = EmbodimentTag("oxe_unified")
 
+    use_qwen_vl = config.backbone_type == "qwen2_5_vl"
+
     # 1.2 data loader: we will use either single dataset or mixture dataset
     if len(config.dataset_path) == 1:
 
         # 1.1 modality configs and transforms
         data_config_cls = UnifiedRobotDataConfig(dataset_type=config.data_config)
         modality_configs = data_config_cls.modality_config()
-        transforms = data_config_cls.transform()
+        transforms = data_config_cls.transform(use_qwen_vl=use_qwen_vl, qwen_path=config.backbone_model_name_or_path)
 
         train_dataset = LeRobotSingleDataset(
             dataset_path=config.dataset_path[0],
@@ -173,7 +188,7 @@ def main(config: ArgsConfig):
             # 1.1 modality configs and transforms
             data_config_cls = UnifiedRobotDataConfig(dataset_type=dataset_type)
             modality_configs = data_config_cls.modality_config()
-            transforms = data_config_cls.transform()
+            transforms = data_config_cls.transform(use_qwen_vl=use_qwen_vl, qwen_path=config.backbone_model_name_or_path)
 
             dataset = LeRobotSingleDataset(
                 dataset_path=p,
@@ -212,14 +227,28 @@ def main(config: ArgsConfig):
         print(f"Loaded {len(single_datasets)} datasets, with {config.dataset_path} ")
 
     # ------------ step 2: load model ------------
-    model = GR00T_N1_5.from_pretrained(
-        pretrained_model_name_or_path=config.base_model_path,
-        tune_llm=config.tune_llm,  # backbone's LLM | False
-        tune_visual=config.tune_visual,  # backbone's vision tower | False
-        tune_projector=config.tune_projector,  # action head's projector | True
-        tune_diffusion_model=config.tune_diffusion_model,  # action head's DiT | True
-        reinitialize_action_head=config.reinitialize_action_head, # 是否重新初始化DiT
-    )
+    if config.backbone_type == "qwen2_5_vl":
+        model = GR00T_N1_5.init_model(
+            pretrained_model_name_or_path=config.base_model_path,
+            tune_llm=config.tune_llm,  # backbone's LLM | False
+            tune_visual=config.tune_visual,  # backbone's vision tower | False
+            tune_projector=config.tune_projector,  # action head's projector | True
+            tune_diffusion_model=config.tune_diffusion_model,  # action head's DiT | True
+            reinitialize_action_head=config.reinitialize_action_head,  # 是否重新初始化DiT
+            ############## qwen2.5-vl ############
+            backbone_type=config.backbone_type,  # backbone type, currently only support qwen2_5_vl, eagle
+            backbone_model_name_or_path=config.backbone_model_name_or_path,
+            select_layer=config.select_layer,  # select_layer=1 means we will use the first layer of the backbone
+        )
+    else:
+        model = GR00T_N1_5.from_pretrained(
+            pretrained_model_name_or_path=config.base_model_path,
+            tune_llm=config.tune_llm,  # backbone's LLM | False
+            tune_visual=config.tune_visual,  # backbone's vision tower | False
+            tune_projector=config.tune_projector,  # action head's projector | True
+            tune_diffusion_model=config.tune_diffusion_model,  # action head's DiT | True
+            reinitialize_action_head=config.reinitialize_action_head,  # 是否重新初始化DiT
+        )
 
     model.update_action_horizon(config.action_horizon)
 

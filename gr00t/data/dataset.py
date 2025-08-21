@@ -757,13 +757,21 @@ class LeRobotSingleDataset(Dataset):
         timestamp: np.ndarray = self.curr_traj_data["timestamp"].to_numpy()
         # Get the corresponding video timestamps from the step indices
         video_timestamp = timestamp[step_indices]
-
-        return get_frames_by_timestamps(
-            video_path.as_posix(),
-            video_timestamp,
-            video_backend=self.video_backend,
-            video_backend_kwargs=self.video_backend_kwargs,
-        )
+        try:
+            return get_frames_by_timestamps(
+                video_path.as_posix(),
+                video_timestamp,
+                video_backend=self.video_backend,
+                video_backend_kwargs=self.video_backend_kwargs,
+            )
+        except Exception as e:
+            print(f"Error:{e} | get_video for video_path {video_path}, video_timestamp {video_timestamp}")
+            return get_frames_by_timestamps(
+                video_path.as_posix(),
+                np.maximum(video_timestamp-1, 0),
+                video_backend=self.video_backend,
+                video_backend_kwargs=self.video_backend_kwargs,
+            )
 
     def get_state_or_action(
         self,
@@ -1098,14 +1106,14 @@ class LeRobotMixtureDataset(Dataset):
         # Set the epoch and sample the first epoch
         self.set_epoch(0)
 
-        if merge_metadata:
+        self.pretrain = pretrain
+        if not pretrain:
             print(f"############ merge multi-dataset metadata ##############")
             self.update_metadata(metadata_config)
         else:
             self.update_pretrain_metadata(metadata_config)
             print(f"############ !!! DONOT merge multi-dataset metadata ##############")
 
-        self.pretrain = pretrain
         if self.pretrain:
             self.current_epoch = -1
             self.total_samples = sampling_lengths
@@ -1264,8 +1272,8 @@ class LeRobotMixtureDataset(Dataset):
             except Exception as e:
                 # with open('bugs/pretrain_debug.txt', 'a') as f: 
                 #     f.write(f"{dataset.dataset_name}, {trajectory_name}, {step}, {e}\n")
-                print(f"{dataset.dataset_name}, {trajectory_name}, {step}, {e}\n")
-                index += 1
+                print(f"Error occurred while getting item {index}, dataset_name={dataset.dataset_name}, {trajectory_name}, step={step}, error={e}\n")
+                index = np.random.randint(0, len(self) - 1)
                 if index >= len(self):
                     raise IndexError("Failed to retrieve data item after multiple attempts.")
         return data_item

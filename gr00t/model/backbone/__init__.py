@@ -14,3 +14,5 @@
 # limitations under the License.
 
 from .eagle_backbone import EagleBackbone  # noqa: F401
+from .qwen2_5_vl_backbone import Qwen2_5_VL_Backbone
+from .qwen_vl_utils import process_vision_info

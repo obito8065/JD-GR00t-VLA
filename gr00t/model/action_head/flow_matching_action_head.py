@@ -236,6 +236,7 @@ class FlowmatchingActionHead(nn.Module):
                 self.position_embedding.requires_grad_(False)
         if not tune_diffusion_model:
             self.model.requires_grad_(False)
+        print("############# ActionHead: Set Trainable Parameters #############")
         print(f"Tune action head projector: {self.tune_projector}")
         print(f"Tune action head diffusion model: {self.tune_diffusion_model}")
         # Check if any parameters are still trainable. If not, print a warning.

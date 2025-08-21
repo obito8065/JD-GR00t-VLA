@@ -32,6 +32,7 @@ from gr00t.data.schema import DatasetMetadata
 from gr00t.data.transform.base import InvertibleModalityTransform
 
 from .backbone.eagle_backbone import DEFAULT_EAGLE_PATH
+from .backbone.qwen_vl_utils import process_vision_info
 
 
 def formalize_language(language: str) -> str:
@@ -367,3 +368,93 @@ class GR00TTransform(InvertibleModalityTransform):
 
     def __call__(self, data: dict) -> dict:
         return self.apply(data)
+
+class QwenVLATransform(GR00TTransform):
+
+    def update_eagle_processor(self, qwen_path):
+        self.eagle_processor = build_eagle_processor(qwen_path)
+
+    def _apply_vlm_processing(self, batch: dict) -> BatchFeature:
+        """
+        Args:
+            batch:
+                video: [V, T, C, H, W]
+        Returns: required input with the format `BatchFeature`
+        """
+        # TODO(YL, FH): check if this is correct
+        images = batch["images"]  # [V, T, C, H, W]
+        images.shape[0]
+
+        np_images = rearrange(images, "v t c h w -> (t v) c h w")
+        text_content = []
+
+        # handle language
+        lang = batch["language"]
+        if isinstance(lang, list):
+            lang = lang[0]
+        text_content.append({"type": "text", "text": lang})
+
+        eagle_images = [Image.fromarray(np.transpose(v, (1, 2, 0))) for v in np_images]
+        eagle_image = [{"type": "image", "image": img} for img in eagle_images]
+        eagle_conversation = [
+            {
+                "role": "user",
+                "content": eagle_image + text_content,
+            }
+        ]
+
+        text_list = [
+            self.eagle_processor.apply_chat_template(
+                eagle_conversation, tokenize=False, add_generation_prompt=True
+            )
+        ]
+
+        #### Qwen Processor ####
+        image_inputs, video_inputs = process_vision_info(eagle_conversation)
+        eagle_content = {
+            "image_inputs": image_inputs,
+            "video_inputs": video_inputs,
+            "text_list": text_list,
+        }
+        inputs = {}
+        inputs["eagle_content"] = eagle_content
+        return inputs
+
+    def apply_single(self, data: dict) -> dict:
+        transformed_data = {}
+
+        # 1) Prepare video and language with vlm processing.
+        images = self._prepare_video(data)
+        images = images.astype(np.uint8)
+        language = self._prepare_language(data)
+        batch_data = {"images": images, "language": language}
+        vlm_outputs = self._apply_vlm_processing(batch_data)
+
+        # 2) Prepare state
+        state, state_mask, _ = self._prepare_state(data)
+        transformed_data["state"] = state
+        transformed_data["state_mask"] = state_mask
+
+        if self.training:
+            # 3) Prepare actions
+            transformed_data["segmentation_target"] = np.zeros((2,))
+            transformed_data["segmentation_target_mask"] = np.zeros((1,))
+            transformed_data["has_real_action"] = np.ones((), dtype=bool)
+            actions, actions_mask, _ = self._prepare_action(data)
+            transformed_data["action"] = actions
+            transformed_data["action_mask"] = actions_mask
+
+        for k, v in vlm_outputs.items():
+            assert k not in transformed_data, f"Key {k} already exists in transformed_data."
+            transformed_data[k] = v
+
+        transformed_data["embodiment_id"] = self.get_embodiment_tag()
+
+        if self.training:
+            action_and_mask_keys = ["action", "action_mask"]
+            assert all(
+                transformed_data[key].shape == transformed_data["action"].shape
+                for key in action_and_mask_keys
+            ), f"Shape mismatch: {[(key, transformed_data[key].shape) for key in action_and_mask_keys]}"
+
+        return transformed_data

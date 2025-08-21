@@ -32,7 +32,7 @@ from gr00t.data.transform.video import (
     VideoToNumpy,
     VideoToTensor,
 )
-from gr00t.model.transforms import GR00TTransform
+from gr00t.model.transforms import GR00TTransform, QwenVLATransform
 
 
 class BaseDataConfig(ABC):
@@ -1475,7 +1475,7 @@ class UnifiedRobotDataConfig(BaseDataConfig):
 
         return modality_configs
 
-    def transform(self) -> ModalityTransform:
+    def transform(self, use_qwen_vl=False, qwen_path="") -> ModalityTransform:
         transforms = [
             # video transforms
             VideoToTensor(apply_to=self.video_keys),
@@ -1515,6 +1515,18 @@ class UnifiedRobotDataConfig(BaseDataConfig):
                 max_action_dim=32,
             ),
         ]
+
+        if use_qwen_vl:
+            transforms.pop()
+            qwen_vla_transform = QwenVLATransform(
+                state_horizon=len(self.observation_indices),
+                action_horizon=len(self.action_indices),
+                max_state_dim=64,
+                max_action_dim=32,
+            )
+            qwen_vla_transform.update_eagle_processor(qwen_path=qwen_path)
+            transforms.append(qwen_vla_transform)
+
         return ComposedModalityTransform(transforms=transforms)
 
 ###########################################################################################

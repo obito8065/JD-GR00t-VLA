@@ -31,6 +31,7 @@ from .action_head.flow_matching_action_head import (
     FlowmatchingActionHeadConfig,
 )
 from .backbone import EagleBackbone
+from .backbone import Qwen2_5_VL_Backbone
 
 BACKBONE_FEATURE_KEY = "backbone_features"
 ACTION_KEY = "action_pred"
@@ -86,6 +87,9 @@ class GR00T_N1_5(PreTrainedModel):
         config: GR00T_N1_5_Config,
         local_model_path: str,
         enable_latent_alignment: bool = False,
+        backbone_type: str = "eagle",
+        backbone_model_name_or_path: str = None,
+        select_layer: int = 12,
     ):
         assert isinstance(config.backbone_cfg, dict)
         assert isinstance(config.action_head_cfg, dict)
@@ -93,7 +97,22 @@ class GR00T_N1_5(PreTrainedModel):
         super().__init__(config)
         self.local_model_path = local_model_path
 
-        self.backbone = EagleBackbone(**config.backbone_cfg)
+        if backbone_type == "eagle":
+            self.backbone = EagleBackbone(**config.backbone_cfg)
+        elif backbone_type == "qwen2_5_vl":
+            if not "model_name_or_path" in config.backbone_cfg:
+                config.backbone_cfg["model_name_or_path"] = backbone_model_name_or_path
+            self.backbone = Qwen2_5_VL_Backbone(
+                model_name_or_path=backbone_model_name_or_path,
+                select_layer=select_layer,
+                project_to_dim=None,
+                load_from_pretrained=True,
+            )
+            if "eagle_path" in self.config.backbone_cfg:
+                del self.config.backbone_cfg["eagle_path"]
+        else:
+            raise NotImplementedError(f"Backbone type {backbone_type} is not supported.")
+
         action_head_cfg = FlowmatchingActionHeadConfig(**config.action_head_cfg)
         self.action_head = FlowmatchingActionHead(action_head_cfg)
 
@@ -317,6 +336,73 @@ class GR00T_N1_5(PreTrainedModel):
         return backbone_inputs, action_inputs
 
     @classmethod
+    def init_model(cls, pretrained_model_name_or_path: str, reinitialize_action_head: bool = False, **kwargs):
+        tune_visual = kwargs.pop("tune_visual", True)
+        tune_llm = kwargs.pop("tune_llm", False)
+        tune_projector = kwargs.pop("tune_projector", True)
+        tune_diffusion_model = kwargs.pop("tune_diffusion_model", True)
+
+        print(f"Loading pretrained dual brain from {pretrained_model_name_or_path}")
+        print(f"Tune backbone vision tower: {tune_visual}")
+        print(f"Tune backbone LLM: {tune_llm}")
+        print(f"Tune action head projector: {tune_projector}")
+        print(f"Tune action head DiT: {tune_diffusion_model}")
+
+        # get the current model path being downloaded
+        try:
+            # NOTE(YL) This downloads the model to the local cache and returns the local path to the model
+            # saved in ~/.cache/huggingface/hub/
+            local_model_path = snapshot_download(pretrained_model_name_or_path, repo_type="model")
+            # HFValidationError, RepositoryNotFoundError
+        except (HFValidationError, RepositoryNotFoundError):
+            print(
+                f"Model not found or avail in the huggingface hub. Loading from local path: {pretrained_model_name_or_path}"
+            )
+            local_model_path = pretrained_model_name_or_path
+
+        pretrained_config = GR00T_N1_5_Config.from_pretrained(local_model_path, local_model_path=local_model_path)
+
+        # Use Qwen2.5-VL as VLM, Re-init Action Head (DiT)
+        pretrained_model = GR00T_N1_5(
+            config=pretrained_config, local_model_path=local_model_path, **kwargs
+        )
+
+        pretrained_model.config.backbone_cfg["model_name_or_path"] = kwargs['backbone_model_name_or_path']
+        pretrained_model.config.backbone_cfg["backbone_type"] = kwargs['backbone_type']
+        pretrained_model.config.backbone_cfg["project_to_dim"] = None
+        pretrained_model.config.backbone_cfg["tune_llm"] = tune_llm
+        pretrained_model.config.backbone_cfg["tune_visual"] = tune_visual
+        if "eagle_path" in pretrained_model.config.backbone_cfg:
+            del pretrained_model.config.backbone_cfg["eagle_path"]
+        pretrained_model.config.backbone_cfg["select_layer"] = kwargs['select_layer']
+
+        pretrained_model.config.action_head_cfg["tune_projector"] = tune_projector
+        pretrained_model.config.action_head_cfg["tune_diffusion_model"] = tune_diffusion_model
+
+        pretrained_model.backbone.set_trainable_parameters(
+            tune_visual=tune_visual, tune_llm=tune_llm
+        )
+
+        # if reinitialize_action_head:
+        #     # Reinitialize the action head with random parameters
+        #     action_head_cfg = FlowmatchingActionHeadConfig(**pretrained_model.config.action_head_cfg)
+        #     pretrained_model.action_head = FlowmatchingActionHead(
+        #         action_head_cfg
+        #     )
+        #     pretrained_model.action_head.set_trainable_parameters(
+        #         tune_projector=True, tune_diffusion_model=True
+        #     )
+        #     print(f"############# Random init Action Head (DiT) #############")
+        # else:
+        #     pretrained_model.action_head.set_trainable_parameters(
+        #         tune_projector=tune_projector, tune_diffusion_model=tune_diffusion_model
+        #     )
+        #     print(f"######## Action Head (DiT) Use Pretrained Params ########")
+
+        return pretrained_model
+
+
+    @classmethod
     def from_pretrained(cls, pretrained_model_name_or_path: str, reinitialize_action_head: bool = False, **kwargs):
         tune_visual = kwargs.pop("tune_visual", True)
         tune_llm = kwargs.pop("tune_llm", False)
@@ -344,6 +430,11 @@ class GR00T_N1_5(PreTrainedModel):
         pretrained_model = super().from_pretrained(
             local_model_path, local_model_path=local_model_path, **kwargs
         )
+
+        pretrained_model.config.backbone_cfg["tune_llm"] = tune_llm
+        pretrained_model.config.backbone_cfg["tune_visual"] = tune_visual
+        pretrained_model.config.action_head_cfg["tune_projector"] = tune_projector
+        pretrained_model.config.action_head_cfg["tune_diffusion_model"] = tune_diffusion_model
 
         pretrained_model.backbone.set_trainable_parameters(
             tune_visual=tune_visual, tune_llm=tune_llm
