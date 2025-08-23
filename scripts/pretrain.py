@@ -44,7 +44,7 @@ def main(config: ArgsConfig):
         # 1.1 modality configs and transforms
         data_config_cls = UnifiedRobotDataConfig(dataset_type=config.data_config)
         modality_configs = data_config_cls.modality_config()
-        transforms = data_config_cls.transform(use_qwen_vl=use_qwen_vl, qwen_path=config.backbone_model_name_or_path)
+        transforms = data_config_cls.transform(update_vlm=use_qwen_vl, vlm_path=config.backbone_model_name_or_path)
 
         train_dataset = LeRobotSingleDataset(
             dataset_path=config.dataset_path[0],
@@ -65,7 +65,7 @@ def main(config: ArgsConfig):
             # 1.1 modality configs and transforms
             data_config_cls = UnifiedRobotDataConfig(dataset_type=dataset_type)
             modality_configs = data_config_cls.modality_config()
-            transforms = data_config_cls.transform(use_qwen_vl=use_qwen_vl, qwen_path=config.backbone_model_name_or_path)
+            transforms = data_config_cls.transform(update_vlm=use_qwen_vl, vlm_path=config.backbone_model_name_or_path)
 
             dataset = LeRobotSingleDataset(
                 dataset_path=p,

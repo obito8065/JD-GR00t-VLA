@@ -72,6 +72,8 @@ class Gr00tPolicy(BasePolicy):
         device: Union[int, str] = "cuda" if torch.cuda.is_available() else "cpu",
         action_horizon=None,
         enable_latent_embedding=False,
+        backbone_type=None,
+        backbone_model_name_or_path=None,
     ):
         """
         Initialize the Gr00tPolicy.
@@ -112,6 +114,8 @@ class Gr00tPolicy(BasePolicy):
                 model_path,
                 torch_dtype=COMPUTE_DTYPE,
                 enable_latent_alignment=True,
+                backbone_type=backbone_type,
+                backbone_model_name_or_path=backbone_model_name_or_path,
             )
             model.eval()  # Set model to eval mode
             model.to(device=self.device)  # type: ignore
@@ -122,6 +126,8 @@ class Gr00tPolicy(BasePolicy):
                 model_path,
                 torch_dtype=COMPUTE_DTYPE,
                 enable_latent_alignment=False,
+                backbone_type=backbone_type,
+                backbone_model_name_or_path=backbone_model_name_or_path,
             )
             model.eval()  # Set model to eval mode
             model.to(device=self.device)  # type: ignore

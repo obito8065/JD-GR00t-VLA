@@ -1253,7 +1253,7 @@ class LiberoSingleImgDataConfig(BaseDataConfig):
         }
         return modality_configs
 
-    def transform(self, use_qwen_vl=False, qwen_path="") -> ModalityTransform:
+    def transform(self, update_vlm=False, vlm_path="") -> ModalityTransform:
         print(f"""
 ===========================================
            only use ego-image
@@ -1308,7 +1308,7 @@ class LiberoSingleImgDataConfig(BaseDataConfig):
             ),
         ]
 
-        if use_qwen_vl:
+        if update_vlm:
             transforms.pop()
             qwen_vla_transform = QwenVLATransform(
                 state_horizon=len(self.observation_indices),
@@ -1316,7 +1316,7 @@ class LiberoSingleImgDataConfig(BaseDataConfig):
                 max_state_dim=64,
                 max_action_dim=32,
             )
-            qwen_vla_transform.update_eagle_processor(qwen_path=qwen_path)
+            qwen_vla_transform.update_eagle_processor(qwen_path=vlm_path)
             transforms.append(qwen_vla_transform)
 
         return ComposedModalityTransform(transforms=transforms)
@@ -1367,7 +1367,7 @@ class LiberoSingleImgLatentDataConfig(BaseDataConfig):
         }
         return modality_configs
 
-    def transform(self, use_qwen_vl=False, qwen_path="") -> ModalityTransform:
+    def transform(self, update_vlm=False, vlm_path="") -> ModalityTransform:
         print(f"""
 ===========================================
            only use ego-image
@@ -1422,7 +1422,7 @@ class LiberoSingleImgLatentDataConfig(BaseDataConfig):
             ),
         ]
 
-        if use_qwen_vl:
+        if update_vlm:
             transforms.pop()
             qwen_vla_transform = QwenVLATransform(
                 state_horizon=len(self.observation_indices),
@@ -1430,7 +1430,7 @@ class LiberoSingleImgLatentDataConfig(BaseDataConfig):
                 max_state_dim=64,
                 max_action_dim=32,
             )
-            qwen_vla_transform.update_eagle_processor(qwen_path=qwen_path)
+            qwen_vla_transform.update_eagle_processor(qwen_path=vlm_path)
             transforms.append(qwen_vla_transform)
 
         return ComposedModalityTransform(transforms=transforms)
@@ -1497,7 +1497,7 @@ class UnifiedRobotDataConfig(BaseDataConfig):
 
         return modality_configs
 
-    def transform(self, use_qwen_vl=False, qwen_path="") -> ModalityTransform:
+    def transform(self, update_vlm=False, vlm_path="") -> ModalityTransform:
         transforms = [
             # video transforms
             VideoToTensor(apply_to=self.video_keys),
@@ -1538,7 +1538,7 @@ class UnifiedRobotDataConfig(BaseDataConfig):
             ),
         ]
 
-        if use_qwen_vl:
+        if update_vlm:
             transforms.pop()
             qwen_vla_transform = QwenVLATransform(
                 state_horizon=len(self.observation_indices),
@@ -1546,7 +1546,7 @@ class UnifiedRobotDataConfig(BaseDataConfig):
                 max_state_dim=64,
                 max_action_dim=32,
             )
-            qwen_vla_transform.update_eagle_processor(qwen_path=qwen_path)
+            qwen_vla_transform.update_eagle_processor(qwen_path=vlm_path)
             transforms.append(qwen_vla_transform)
 
         return ComposedModalityTransform(transforms=transforms)

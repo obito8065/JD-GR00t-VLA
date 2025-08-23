@@ -16,7 +16,7 @@ else
     NUM_GPUS=8
     # GPU: 87046MiB/97871MiB, 754/16382 [24:10<7:15:08,  1.67s/it]
     BATCH_SIZE=64 
-    WORKERS=8
+    WORKERS=4
 fi
 SAVE_STEPS=5000 # 20000
 EPOCHS=10
@@ -48,9 +48,9 @@ dataset_list=(
     $DATASET_DIR/viola_lerobot
 )
 
-OUT_NAME=../outputs/pretrain_debug
+OUT_NAME=../outputs/pretrain_v1.1
 mkdir -p $OUT_NAME
-
+set -x
 python scripts/pretrain.py \
 --dataset_path ${dataset_list[@]} \
 --num-gpus $NUM_GPUS \

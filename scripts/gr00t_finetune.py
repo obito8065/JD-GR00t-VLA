@@ -55,7 +55,7 @@ def main(config: ArgsConfig):
         data_config_cls.update_action_indices(config.action_horizon)
 
     modality_configs = data_config_cls.modality_config()
-    transforms = data_config_cls.transform(use_qwen_vl=use_qwen_vl, qwen_path=config.backbone_model_name_or_path)
+    transforms = data_config_cls.transform(update_vlm=use_qwen_vl, vlm_path=config.backbone_model_name_or_path)
 
     # 1.2 data loader: we will use either single dataset or mixture dataset
     if len(config.dataset_path) == 1:
@@ -200,6 +200,7 @@ enable_last_action_tokens={config.enable_last_action_tokens}
         model=model,
         training_args=training_args,
         resume_from_checkpoint=config.resume,
+        vlm_path=config.backbone_model_name_or_path
     )
 
     # 2.3 run experiment

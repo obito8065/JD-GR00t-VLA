@@ -37,6 +37,7 @@ class TrainRunner:
         training_args: TrainingArguments,
         train_dataset: LeRobotSingleDataset | LeRobotMixtureDataset,
         resume_from_checkpoint: bool = False,
+        vlm_path: str | None = None,
     ):
         self.training_args = training_args
         self.output_dir = Path(training_args.output_dir)
@@ -52,7 +53,10 @@ class TrainRunner:
         )
         print(f"Run name: {training_args.run_name}")
 
-        data_collator = DefaultDataCollator()
+        if vlm_path is not None:
+            data_collator = DefaultDataCollator(eagle_path=vlm_path)
+        else:
+            data_collator = DefaultDataCollator()
 
         # Make sure model_dtype and training_args dtype are compatible
         compute_dtype = torch.float16 if training_args.bf16 else torch.float32

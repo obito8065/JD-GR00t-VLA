@@ -21,7 +21,25 @@ from transformers.feature_extraction_utils import BatchFeature
 
 
 class Qwen2_5_VL_Backbone(nn.Module):
+    """
 
+    Qwen Template:
+        <|im_start|>system
+        {系统指令（可选）}
+        <|im_end|>
+        <|im_start|>user
+        {用户输入（可包含文本+图像）}
+        <|im_end|>
+        <|im_start|>assistant
+        {模型生成的回复}
+        <|im_end|>
+    e.g.
+        <|im_start|>system
+        You are a helpful assistant.<|im_end|>
+        <|im_start|>user
+        <|vision_start|><|image_pad|><|vision_end|>put both moka pots on the stove<|im_end|>
+        <|im_start|>assistant
+    """
     def __init__(
         self,
         model_name_or_path: str = "Qwen/Qwen2.5-VL-3B-Instruct",
@@ -125,6 +143,18 @@ class Qwen2_5_VL_Backbone(nn.Module):
         self.set_frozen_modules_to_eval_mode()
 
         eagle_embeds, eagle_mask = self.forward_qwen(vl_input)
+
+        # YL (TODO HACK): to resolve DDP issue when tune_visual=True
+        # Ensure all trainable parameters in vision_model are used in the forward pass for DDP compatibility
+        if self.training and self.tune_visual:
+            dummy_term = torch.tensor(
+                0.0, device=eagle_embeds.device, dtype=eagle_embeds.dtype, requires_grad=True
+            )
+            for param in self.model.visual.parameters():
+                if param.requires_grad:
+                    dummy_term = dummy_term + 0.0 * param.sum()
+            eagle_embeds = eagle_embeds + dummy_term
+
         return BatchFeature(
             data={"backbone_features": eagle_embeds, "backbone_attention_mask": eagle_mask}
         )  # [B, T2, hidden_size]
