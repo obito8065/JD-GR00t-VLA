@@ -1151,7 +1151,7 @@ class LiberoSpatialDataConfig(BaseDataConfig):
         }
         return modality_configs
 
-    def transform(self):
+    def transform(self, update_vlm=False, vlm_path="") -> ModalityTransform:
         print(f"""
 ===========================================
         use ego-image + wrist-image
@@ -1205,6 +1205,17 @@ class LiberoSpatialDataConfig(BaseDataConfig):
                 max_action_dim=32,
             ),
         ]
+
+        if update_vlm:
+            transforms.pop()
+            qwen_vla_transform = QwenVLATransform(
+                state_horizon=len(self.observation_indices),
+                action_horizon=len(self.action_indices),
+                max_state_dim=64,
+                max_action_dim=32,
+            )
+            qwen_vla_transform.update_eagle_processor(qwen_path=vlm_path)
+            transforms.append(qwen_vla_transform)
 
         return ComposedModalityTransform(transforms=transforms)
 
