@@ -14,7 +14,7 @@ class ArgsConfig:
     output_dir: str = "/tmp/gr00t"
     """Directory to save model checkpoints."""
 
-    data_config: Literal[tuple(DATA_CONFIG_MAP.keys())] = "fourier_gr1_arms_only"
+    data_config: List[Literal[tuple(DATA_CONFIG_MAP.keys())]] = "fourier_gr1_arms_only"
     """Data configuration name from DATA_CONFIG_MAP, we assume all datasets have the same data config"""
 
     # Training parameters
@@ -80,7 +80,7 @@ class ArgsConfig:
     """Where to report training metrics (e.g., 'wandb', 'tensorboard')."""
 
     # Data loading parameters
-    embodiment_tag: Literal[tuple(EMBODIMENT_TAG_MAPPING.keys())] = "new_embodiment"
+    embodiment_tag: List[Literal[tuple(EMBODIMENT_TAG_MAPPING.keys())]] = "new_embodiment"
     """Embodiment tag to use for training. e.g. 'new_embodiment', 'gr1'"""
 
     video_backend: Literal["decord", "torchvision_av"] = "decord"
@@ -115,14 +115,22 @@ class ArgsConfig:
     merge_metadata: bool = False # 预训练不合并多个数据集的metadata
 
     ########### qwen2.5-vl ##############
-    backbone_type: str = "eagle"
-    """VLM backbone. ["eagle", qwen2_5_vl]"""
+    backbone_type: str = None
+    """VLM backbone. [eagle2, eagle2_5, qwen2_5_vl]"""
 
     backbone_model_name_or_path: str = None
     """Model name or path for VLM backbone."""
 
-    select_layer: int = 12
+    select_layer: int = -1
     """Layer index for VLM feature."""
+
+    master_port: int = 65432
+
+    update_backbone: bool = False
+    """Whether to update the backbone model during training. If True, the backbone model will be updated with the new model name or path."""
+
+    update_action_head: bool = False
+    """Whether to update the action head during training. If True, the action head will be initialized randomly."""
 
     dit_num_layers: int = -1
     """Layer num for DiT. -1 means use the default setting (16)."""

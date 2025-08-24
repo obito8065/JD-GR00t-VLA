@@ -1,34 +1,37 @@
 #!/bin/bash
 # export CUDA_VISIBLE_DEVICES=0
-NUM_GPUS=8
+
 SOURCE_PATH=$(pwd)
 export PYTHONPATH=$SOURCE_PATH:$PYTHONPATH
 source /vla/miniconda3/bin/activate groot
+
+set -x
+export DEFAULT_EAGLE_PATH=../Qwen2.5-VL-3B-Instruct
 dataset_list=(
     "/vla/users/zhaolin/datasets/libero/lerobot_libero/libero_10_no_noops/"
 )
-
-set -x
+data_config=(
+  "libero_image_wrist"
+)
+NUM_GPUS=8
 BATCH_SIZE=8
-VLM_PATH=/vla/users/heqingrong/dataset/pretrained_models/Qwen2.5-VL-3B-Instruct
+MAX_STEPS=50000
 
-# pip install av==15.0.0 修复内存爆炸的问题.
+OUTPUT_DIR=../outputs/Qwen_ft_on_libero_tune_visual_random_dit_5w
+if [ ! -d "$OUTPUT_DIR" ]; then
+  mkdir -p "$OUTPUT_DIR"
+fi
 
-##################################################################
-########################## Only Ego Image #######################
-##################################################################
-# 训练LLM+DiT,Ego-Image,随机初始化DiT参数
-OUT_NAME=../outputs/Qwen_ft_flow_libero_long_llm_single_random_DiT_bs16_5w
-
-mkdir -p $OUT_NAME
+script_path="$(realpath "$0")"
+cp "$script_path" "$OUTPUT_DIR"
 
 python scripts/gr00t_finetune.py \
 --dataset_path ${dataset_list[@]} \
 --num-gpus $NUM_GPUS \
 --batch-size $BATCH_SIZE \
---output-dir $OUT_NAME \
---max-steps 50000 \
---data-config libero_spatial \
+--output-dir ${OUTPUT_DIR} \
+--max-steps $MAX_STEPS \
+--data-config "${data_config[@]}" \
 --video-backend torchvision_av \
 --dataloader_num_workers 8 \
 --base_model_path ../GR00T-N1.5-3B \
@@ -36,9 +39,13 @@ python scripts/gr00t_finetune.py \
 --action_horizon 16 \
 --save_steps 5000 \
 --no-instr-use-episode-index \
---tune_visual \
+--data-config libero_image_wrist \
+--select_layer 12 \
+--update_backbone \
+--update_action_head \
 --backbone_type qwen2_5_vl \
---backbone-model-name-or-path $VLM_PATH \
-2>&1 | tee -a "${OUT_NAME}/training_log.txt"
+--backbone_model_name_or_path ../Qwen2.5-VL-3B-Instruct \
+--tune_visual \
+2>&1 | tee -a "${OUTPUT_DIR}/training_log.txt"
 
 # --no-balance-trajectory-weights \

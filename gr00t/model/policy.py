@@ -246,7 +246,8 @@ class Gr00tPolicy(BasePolicy):
 
     def _load_model(self, model_path, backbone_type=None, enable_latent_alignment=None):
 
-        model = GR00T_N1_5.from_pretrained(model_path, backbone_type=backbone_type, torch_dtype=COMPUTE_DTYPE, enable_latent_alignment=enable_latent_alignment)
+        model = GR00T_N1_5.from_pretrained(model_path, backbone_type=backbone_type, torch_dtype=COMPUTE_DTYPE,
+                                           enable_latent_alignment=enable_latent_alignment)
 
         model.eval()  # Set model to eval mode
         model.to(device=self.device)  # type: ignore
