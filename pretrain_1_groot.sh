@@ -64,5 +64,6 @@ python scripts/pretrain.py \
 --action_horizon 16 \
 --report_to tensorboard \
 --save_steps $SAVE_STEPS \
---no-instr-use-episode-index # \
+--no-instr-use-episode-index \
+2>&1 | tee -a "${OUT_NAME}/training_log.txt"
 # --tune-llm
