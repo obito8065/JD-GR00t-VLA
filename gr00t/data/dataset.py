@@ -150,7 +150,6 @@ class LeRobotSingleDataset(Dataset):
             self.tag = embodiment_tag
 
         self._metadata = self._get_metadata(EmbodimentTag(self.tag))
-        # import ipdb;ipdb.set_trace()
         # 轨迹ID的列表, 轨迹长度的列表
         self._trajectory_ids, self._trajectory_lengths = self._get_trajectories()
         self._all_steps = self._get_all_steps()
@@ -175,11 +174,6 @@ class LeRobotSingleDataset(Dataset):
         self._check_integrity()
 
         self.instr_use_episode_index = instr_use_episode_index
-
-        # if check_stats:
-        #     # 检查是否存在stats
-        #     self.check_stats()
-
         self.enable_latent_embedding = None
 
     def update_configs(self, enable_latent_embedding):
@@ -530,7 +524,6 @@ class LeRobotSingleDataset(Dataset):
 
     def set_transforms_metadata(self, metadata: DatasetMetadata):
         """Set the metadata for the transforms. This is useful for transforms that need to know the metadata, such as the normalization values."""
-        # import ipdb;ipdb.set_trace()
         self.transforms.set_metadata(metadata)
 
     def set_epoch(self, epoch: int):
@@ -757,6 +750,7 @@ class LeRobotSingleDataset(Dataset):
         timestamp: np.ndarray = self.curr_traj_data["timestamp"].to_numpy()
         # Get the corresponding video timestamps from the step indices
         video_timestamp = timestamp[step_indices]
+
         try:
             return get_frames_by_timestamps(
                 video_path.as_posix(),
@@ -1267,10 +1261,10 @@ class LeRobotMixtureDataset(Dataset):
                 dataset, trajectory_name, step = self.sample_step(index)
             try:
                 data_item = dataset.get_step_data(trajectory_name, step)
-                data_item = dataset.transforms(data_item) 
+                data_item = dataset.transforms(data_item)
                 break
             except Exception as e:
-                # with open('bugs/pretrain_debug.txt', 'a') as f: 
+                # with open('bugs/pretrain_debug.txt', 'a') as f:
                 #     f.write(f"{dataset.dataset_name}, {trajectory_name}, {step}, {e}\n")
                 print(f"Error occurred while getting item {index}, dataset_name={dataset.dataset_name}, {trajectory_name}, step={step}, error={e}\n")
                 index = np.random.randint(0, len(self) - 1)
@@ -1483,7 +1477,7 @@ class LeRobotMixtureDataset(Dataset):
             dataset.set_transforms_metadata(self.merged_metadata[dataset.tag])
 
     def update_pretrain_metadata(self, metadata_config: dict) -> None:
-        
+
         self.tag = EmbodimentTag.NEW_EMBODIMENT.value
         self.merged_metadata: dict[str, DatasetMetadata] = {}
         # Group metadata by tag
@@ -1492,5 +1486,5 @@ class LeRobotMixtureDataset(Dataset):
             dataset_name = dataset.dataset_name
 
             self.merged_metadata[dataset_name] = dataset.metadata
-        
+
         # import ipdb;ipdb.set_trace()

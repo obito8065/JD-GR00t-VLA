@@ -49,8 +49,6 @@ class ArgsConfig:
     backbone_type: str = None
     """VLM backbone. [eagle2, eagle2_5, qwen2_5_vl]"""
 
-    backbone_model_name_or_path: str = None
-    """Model name or path for VLM backbone."""
 
 #####################################################################################
 
@@ -70,10 +68,7 @@ def main(args: ArgsConfig):
         # see gr00t/utils/data.py for more details
         data_config = DATA_CONFIG_MAP[args.data_config]
         modality_config = data_config.modality_config()
-
-        use_qwen_vl = config.backbone_type == "qwen2_5_vl"
-
-        modality_transform = data_config.transform(update_vlm=use_qwen_vl, vlm_path=config.backbone_model_name_or_path)
+        modality_transform = data_config.transform()
 
         policy = Gr00tPolicy(
             model_path=args.model_path,
@@ -83,7 +78,6 @@ def main(args: ArgsConfig):
             denoising_steps=args.denoising_steps,
             enable_latent_embedding=args.enable_latent_embedding,
             backbone_type=config.backbone_type,
-            backbone_model_name_or_path=config.backbone_model_name_or_path,
         )
         # Get the supported modalities for the policy
         modality = policy.get_modality_config()

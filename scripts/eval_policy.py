@@ -25,7 +25,7 @@ from gr00t.data.embodiment_tags import EMBODIMENT_TAG_MAPPING
 from gr00t.eval.robot import RobotInferenceClient
 from gr00t.experiment.data_config import DATA_CONFIG_MAP
 from gr00t.model.policy import BasePolicy, Gr00tPolicy
-from gr00t.utils.eval import calc_mse_for_single_trajectory, calc_mse_for_rm_trajectory
+from gr00t.utils.eval import calc_mse_for_single_trajectory
 
 warnings.simplefilter("ignore", category=FutureWarning)
 
@@ -81,6 +81,10 @@ class ArgsConfig:
 
     denoising_steps: int = 4
     """Number of denoising steps to use."""
+    
+    ########### qwen2.5-vl ##############
+    backbone_type: str = None
+    """VLM backbone. [eagle, qwen2_5_vl]"""
 
 
 def main(args: ArgsConfig):
@@ -98,7 +102,7 @@ def main(args: ArgsConfig):
             embodiment_tag=args.embodiment_tag,
             denoising_steps=args.denoising_steps,
             device="cuda" if torch.cuda.is_available() else "cpu",
-            # action_horizon=args.action_horizon,
+            backbone_type=args.backbone_type,
         )
     else:
         policy: BasePolicy = RobotInferenceClient(host=args.host, port=args.port)
@@ -139,7 +143,7 @@ def main(args: ArgsConfig):
     all_mse = []
     for traj_id in range(args.trajs):
         print("Running trajectory:", traj_id)
-        mse = calc_mse_for_rm_trajectory(
+        mse = calc_mse_for_single_trajectory(
             policy,
             dataset,
             traj_id,

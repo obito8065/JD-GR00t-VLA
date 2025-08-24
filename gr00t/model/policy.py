@@ -109,31 +109,7 @@ class Gr00tPolicy(BasePolicy):
             self.embodiment_tag = embodiment_tag
 
         # Load model
-        if enable_latent_embedding:
-            model = GR00T_N1_5.from_pretrained(
-                model_path,
-                torch_dtype=COMPUTE_DTYPE,
-                enable_latent_alignment=True,
-                backbone_type=backbone_type,
-                backbone_model_name_or_path=backbone_model_name_or_path,
-            )
-            model.eval()  # Set model to eval mode
-            model.to(device=self.device)  # type: ignore
-
-            self.model = model
-        else:
-            model = GR00T_N1_5.from_pretrained(
-                model_path,
-                torch_dtype=COMPUTE_DTYPE,
-                enable_latent_alignment=False,
-                backbone_type=backbone_type,
-                backbone_model_name_or_path=backbone_model_name_or_path,
-            )
-            model.eval()  # Set model to eval mode
-            model.to(device=self.device)  # type: ignore
-
-            self.model = model
-            # self._load_model(model_path)
+        self._load_model(model_path, backbone_type=backbone_type, enable_latent_alignment=enable_latent_embedding)
 
         if action_horizon is not None:
             self.model.update_action_horizon(action_horizon)
@@ -184,12 +160,14 @@ class Gr00tPolicy(BasePolicy):
         e.g. obs = {
             "video.<>": np.ndarray,  # (T, H, W, C)
             "state.<>": np.ndarray, # (T, D)
+            "annotation.<>": np.ndarray, # (T, )
         }
 
         or with batched input:
         e.g. obs = {
             "video.<>": np.ndarray,, # (B, T, H, W, C)
             "state.<>": np.ndarray, # (B, T, D)
+            "annotation.<>": np.ndarray, # (B, T, )
         }
 
         Returns:
@@ -199,6 +177,12 @@ class Gr00tPolicy(BasePolicy):
         is_batch = self._check_state_is_batched(observations)
         if not is_batch:
             observations = unsqueeze_dict_values(observations)
+
+        # NOTE(YL): ensure keys are all in numpy array
+        for k, v in observations.items():
+            if not isinstance(v, np.ndarray):
+                observations[k] = np.array(v)
+
         # Apply transforms
         normalized_input = self.apply_transforms(observations)
 
@@ -260,8 +244,10 @@ class Gr00tPolicy(BasePolicy):
                 return False
         return True
 
-    def _load_model(self, model_path):
-        model = GR00T_N1_5.from_pretrained(model_path, torch_dtype=COMPUTE_DTYPE)
+    def _load_model(self, model_path, backbone_type=None, enable_latent_alignment=None):
+
+        model = GR00T_N1_5.from_pretrained(model_path, backbone_type=backbone_type, torch_dtype=COMPUTE_DTYPE, enable_latent_alignment=enable_latent_alignment)
+
         model.eval()  # Set model to eval mode
         model.to(device=self.device)  # type: ignore
 

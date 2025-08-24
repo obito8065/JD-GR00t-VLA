@@ -39,5 +39,3 @@ from .video import (
     VideoToTensor,
     VideoTransform,
 )
-
-from .angle_transforms import axangle2euler_batch

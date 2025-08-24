@@ -15,8 +15,6 @@
 
 from typing import Any, Callable, ClassVar, Literal
 
-from PIL import Image
-
 import albumentations as A
 import cv2
 import numpy as np
@@ -28,15 +26,8 @@ from pydantic import Field, PrivateAttr, field_validator
 from gr00t.data.schema import DatasetMetadata
 from gr00t.data.transform.base import ModalityTransform
 
-import torch.nn.functional as F
 
 class VideoTransform(ModalityTransform):
-
-    use_multi_size_img: bool = Field(
-        default=False,
-        description="Whether to use multi-size images when concatenating keys.",
-    )
-
     # Configurable attributes
     backend: str = Field(
         default="torchvision", description="The backend to use for the transformations"
@@ -226,34 +217,6 @@ class VideoTransform(ModalityTransform):
             views = rearrange(views, "(v t) c h w -> v t c h w", v=num_views)
         for key, view in zip(self.apply_to, views):
             data[key] = view
-
-        if self.use_multi_size_img:
-            # Image.fromarray((cur_img[0].permute(1,2,0).numpy()*255).astype(np.uint8)).show()
-            cur_img = data['video.cam_head_left']
-            # cur_img = (cur_img[0].permute(1,2,0).numpy()*255).astype(np.uint8)
-            # cur_img_quarter = cur_img[cur_img.shape[0] // 3:, cur_img.shape[1] // 3:, :]
-
-            # cur_img_center = cur_img[cur_img.shape[0] // 4:cur_img.shape[0] * 3 // 4,
-            #                  cur_img.shape[1] // 4:cur_img.shape[1] * 3 // 4, :]
-
-            if not self.training:
-                cur_img = cur_img.squeeze(0)
-
-            _, _, h, w = cur_img.shape
-            cur_img_crop = cur_img[..., h // 3:, w // 3:]
-
-            B,C,H,W = cur_img_crop.shape
-            if H < W:
-                white_bg = torch.ones((B,C,W,W), dtype=cur_img_crop.dtype, device=cur_img_crop.device)
-                y_start = (W - H) // 2
-                white_bg[..., y_start:y_start + H, :] = cur_img_crop
-                cur_img_crop = white_bg
-
-            # img_resized = F.interpolate(cur_img_crop, size=(h, w), mode='bilinear', align_corners=False)
-            if not self.training:
-                cur_img_crop = cur_img_crop.unsqueeze(0)
-            data['video.cam_head_left'] = cur_img_crop
-
         return data
 
     @classmethod

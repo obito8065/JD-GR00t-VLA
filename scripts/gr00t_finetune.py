@@ -46,19 +46,16 @@ def main(config: ArgsConfig):
     # ------------ step 1: load dataset ------------
     embodiment_tag = EmbodimentTag(config.embodiment_tag)
 
-    use_qwen_vl = config.backbone_type == "qwen2_5_vl"
-
-    # 1.1 modality configs and transforms
-    data_config_cls = DATA_CONFIG_MAP[config.data_config]
-
-    if config.data_config == "realman_multiimg":
-        data_config_cls.update_action_indices(config.action_horizon)
-
-    modality_configs = data_config_cls.modality_config()
-    transforms = data_config_cls.transform(update_vlm=use_qwen_vl, vlm_path=config.backbone_model_name_or_path)
+    # # 1.1 modality configs and transforms
+    # data_config_cls = DATA_CONFIG_MAP[config.data_config]
+    # modality_configs = data_config_cls.modality_config()
+    # transforms = data_config_cls.transform()
 
     # 1.2 data loader: we will use either single dataset or mixture dataset
     if len(config.dataset_path) == 1:
+        data_config_cls = DATA_CONFIG_MAP[config.data_config[0]]
+        modality_configs = data_config_cls.modality_config()
+        transforms = data_config_cls.transform()
         train_dataset = LeRobotSingleDataset(
             dataset_path=config.dataset_path[0],
             modality_configs=modality_configs,
@@ -70,10 +67,13 @@ def main(config: ArgsConfig):
         )
     else:
         single_datasets = []
-        for p in config.dataset_path:
+        for p, q in zip(config.dataset_path, config.data_config):
             assert os.path.exists(p), f"Dataset path {p} does not exist"
             ## We use the same transforms, modality configs, and embodiment tag for all datasets here,
             ## in reality, you can use dataset from different modalities and embodiment tags
+            data_config_cls = DATA_CONFIG_MAP[q]
+            modality_configs = data_config_cls.modality_config()
+            transforms = data_config_cls.transform()
             dataset = LeRobotSingleDataset(
                 dataset_path=p,
                 modality_configs=modality_configs,
@@ -101,30 +101,27 @@ def main(config: ArgsConfig):
         print(f"Loaded {len(single_datasets)} datasets, with {config.dataset_path} ")
 
     # ------------ step 2: load model ------------
-    if config.backbone_type == "qwen2_5_vl":
-        model = GR00T_N1_5.init_model(
-            pretrained_model_name_or_path=config.base_model_path,
-            tune_llm=config.tune_llm,  # backbone's LLM | False
-            tune_visual=config.tune_visual,  # backbone's vision tower | False
-            tune_projector=config.tune_projector,  # action head's projector | True
-            tune_diffusion_model=config.tune_diffusion_model,  # action head's DiT | True
-            reinitialize_action_head=config.reinitialize_action_head,  # 是否重新初始化DiT
-            ############## qwen2.5-vl ############
-            backbone_type=config.backbone_type,  # backbone type, currently only support qwen2_5_vl, eagle
+    model = GR00T_N1_5.from_pretrained(
+        pretrained_model_name_or_path=config.base_model_path,
+        tune_llm=config.tune_llm,  # backbone's LLM
+        tune_visual=config.tune_visual,  # backbone's vision tower
+        tune_projector=config.tune_projector,  # action head's projector
+        tune_diffusion_model=config.tune_diffusion_model,  # action head's DiT
+        backbone_type=config.backbone_type,  # backbone type, currently only support qwen2_5_vl, eagle2
+        backbone_model_name_or_path=config.backbone_model_name_or_path
+    )
+
+    if config.update_backbone and config.backbone_type and config.backbone_model_name_or_path:
+        model.update_backbone(
+            backbone_type=config.backbone_type,
             backbone_model_name_or_path=config.backbone_model_name_or_path,
+            tune_llm=config.tune_llm,
+            tune_visual=config.tune_visual,
             select_layer=config.select_layer,  # select_layer=1 means we will use the first layer of the backbone
         )
-    else:
-        model = GR00T_N1_5.from_pretrained(
-            pretrained_model_name_or_path=config.base_model_path,
-            tune_llm=config.tune_llm,  # backbone's LLM | False
-            tune_visual=config.tune_visual,  # backbone's vision tower | False
-            tune_projector=config.tune_projector,  # action head's projector | True
-            tune_diffusion_model=config.tune_diffusion_model,  # action head's DiT | True
-            reinitialize_action_head=config.reinitialize_action_head,  # 是否重新初始化DiT
-        )
 
-    model.update_action_horizon(config.action_horizon)
+    if config.update_action_head:
+        model.update_action_head(model.config, dit_num_layers=config.dit_num_layers)
 
     if config.enable_latent_embedding:
         model.enable_latent_alignment(
@@ -200,7 +197,6 @@ enable_last_action_tokens={config.enable_last_action_tokens}
         model=model,
         training_args=training_args,
         resume_from_checkpoint=config.resume,
-        vlm_path=config.backbone_model_name_or_path
     )
 
     # 2.3 run experiment
@@ -229,8 +225,8 @@ if __name__ == "__main__":
     print(f"Using {config.num_gpus} GPUs")
 
     if config.num_gpus == 1:
-        # Single GPU mode - set CUDA_VISIBLE_DEVICES=0
-        os.environ["CUDA_VISIBLE_DEVICES"] = "0"
+        # # Single GPU mode - set CUDA_VISIBLE_DEVICES=0
+        # os.environ["CUDA_VISIBLE_DEVICES"] = "0"
         # Run the script normally
         main(config)
     else:
@@ -239,9 +235,9 @@ if __name__ == "__main__":
         else:
             # Multi-GPU mode - use torchrun
             script_path = Path(__file__).absolute()
-            # Remove any existing CUDA_VISIBLE_DEVICES from environment
-            if "CUDA_VISIBLE_DEVICES" in os.environ:
-                del os.environ["CUDA_VISIBLE_DEVICES"]
+            # # Remove any existing CUDA_VISIBLE_DEVICES from environment
+            # if "CUDA_VISIBLE_DEVICES" in os.environ:
+            #     del os.environ["CUDA_VISIBLE_DEVICES"]
 
             # Use subprocess.run instead of os.system
             cmd = [
@@ -249,6 +245,7 @@ if __name__ == "__main__":
                 "--standalone",
                 f"--nproc_per_node={config.num_gpus}",
                 "--nnodes=1",  # default to 1 node for now
+                f"--master_port={config.master_port}",
                 str(script_path),
             ]
 

@@ -32,7 +32,7 @@ from gr00t.data.transform.video import (
     VideoToNumpy,
     VideoToTensor,
 )
-from gr00t.model.transforms import GR00TTransform, QwenVLATransform
+from gr00t.model.transforms import GR00TTransform
 
 
 class BaseDataConfig(ABC):
@@ -880,7 +880,211 @@ class AgibotGenie1DataConfig:
 
 
 ###########################################################################################
-###########################################################################################
+class LiberoImageWristDataConfig(BaseDataConfig):
+    video_keys = [
+        "video.image",
+        "video.wrist_image",
+    ]
+    state_keys = [
+        "state.position",
+        "state.angle",
+        "state.gripper"
+    ]
+    action_keys = [
+        "action.position",
+        "action.angle",
+        "action.gripper"
+    ]
+
+    language_keys = ["annotation.human.task_description"]
+    observation_indices = [0]
+    action_indices = list(range(16))
+
+    print(f"""
+===========================================
+        use ego-image + wrist-image
+===========================================
+    """)
+
+    def modality_config(self):
+        video_modality = ModalityConfig(
+            delta_indices=self.observation_indices,
+            modality_keys=self.video_keys,
+        )
+        state_modality = ModalityConfig(
+            delta_indices=self.observation_indices,
+            modality_keys=self.state_keys,
+        )
+        action_modality = ModalityConfig(
+            delta_indices=self.action_indices,
+            modality_keys=self.action_keys,
+        )
+        language_modality = ModalityConfig(
+            delta_indices=self.observation_indices,
+            modality_keys=self.language_keys,
+        )
+        modality_configs = {
+            "video": video_modality,
+            "state": state_modality,
+            "action": action_modality,
+            "language": language_modality,
+        }
+        return modality_configs
+
+    def transform(self):
+        transforms = [
+            # video transforms
+            VideoToTensor(apply_to=self.video_keys),
+            VideoCrop(apply_to=self.video_keys, scale=0.95),
+            VideoResize(apply_to=self.video_keys, height=224, width=224, interpolation="linear"),
+            VideoColorJitter(
+                apply_to=self.video_keys,
+                brightness=0.3,
+                contrast=0.4,
+                saturation=0.5,
+                hue=0.08,
+            ),
+            VideoToNumpy(apply_to=self.video_keys),
+            # state transforms
+            StateActionToTensor(apply_to=self.state_keys),
+            StateActionTransform(
+                apply_to=self.state_keys,
+                normalization_modes={
+                    "state.position": "mean_std",
+                    "state.angle": "mean_std",
+                    "state.gripper": "min_max",
+                },
+                # normalization_modes={key: "min_max" for key in self.state_keys},
+            ),
+            # action transforms
+            StateActionToTensor(apply_to=self.action_keys),
+            StateActionTransform(
+                apply_to=self.action_keys,
+                normalization_modes={
+                    "action.position": "mean_std",
+                    "action.angle": "mean_std",
+                    "action.gripper": "min_max",
+                },
+                # normalization_modes={key: "min_max" for key in self.action_keys},
+            ),
+            # concat transforms
+            ConcatTransform(
+                video_concat_order=self.video_keys,
+                state_concat_order=self.state_keys,
+                action_concat_order=self.action_keys,
+            ),
+            GR00TTransform(
+                state_horizon=len(self.observation_indices),
+                action_horizon=len(self.action_indices),
+                max_state_dim=64,
+                max_action_dim=32,
+            ),
+        ]
+
+        return ComposedModalityTransform(transforms=transforms)
+
+
+class LiberoImageDataConfig(BaseDataConfig):
+    video_keys = [
+        "video.image",
+    ]
+    state_keys = [
+        "state.position",
+        "state.angle",
+        "state.gripper"
+    ]
+    action_keys = [
+        "action.position",
+        "action.angle",
+        "action.gripper"
+    ]
+
+    language_keys = ["annotation.human.task_description"]
+    observation_indices = [0]
+    action_indices = list(range(16))
+
+    print(f"""
+===========================================
+           only use ego-image
+===========================================
+    """)
+
+    def modality_config(self):
+        video_modality = ModalityConfig(
+            delta_indices=self.observation_indices,
+            modality_keys=self.video_keys,
+        )
+        state_modality = ModalityConfig(
+            delta_indices=self.observation_indices,
+            modality_keys=self.state_keys,
+        )
+        action_modality = ModalityConfig(
+            delta_indices=self.action_indices,
+            modality_keys=self.action_keys,
+        )
+        language_modality = ModalityConfig(
+            delta_indices=self.observation_indices,
+            modality_keys=self.language_keys,
+        )
+        modality_configs = {
+            "video": video_modality,
+            "state": state_modality,
+            "action": action_modality,
+            "language": language_modality,
+        }
+        return modality_configs
+
+    def transform(self):
+        transforms = [
+            # video transforms
+            VideoToTensor(apply_to=self.video_keys),
+            VideoCrop(apply_to=self.video_keys, scale=0.95),
+            VideoResize(apply_to=self.video_keys, height=224, width=224, interpolation="linear"),
+            VideoColorJitter(
+                apply_to=self.video_keys,
+                brightness=0.3,
+                contrast=0.4,
+                saturation=0.5,
+                hue=0.08,
+            ),
+            VideoToNumpy(apply_to=self.video_keys),
+            # state transforms
+            StateActionToTensor(apply_to=self.state_keys),
+            StateActionTransform(
+                apply_to=self.state_keys,
+                normalization_modes={
+                    "state.position": "mean_std",
+                    "state.angle": "mean_std",
+                    "state.gripper": "min_max",
+                },
+                # normalization_modes={key: "min_max" for key in self.state_keys},
+            ),
+            # action transforms
+            StateActionToTensor(apply_to=self.action_keys),
+            StateActionTransform(
+                apply_to=self.action_keys,
+                normalization_modes={
+                    "action.position": "mean_std",
+                    "action.angle": "mean_std",
+                    "action.gripper": "min_max",
+                },
+                # normalization_modes={key: "min_max" for key in self.action_keys},
+            ),
+            # concat transforms
+            ConcatTransform(
+                video_concat_order=self.video_keys,
+                state_concat_order=self.state_keys,
+                action_concat_order=self.action_keys,
+            ),
+            GR00TTransform(
+                state_horizon=len(self.observation_indices),
+                action_horizon=len(self.action_indices),
+                max_state_dim=64,
+                max_action_dim=32,
+            ),
+        ]
+
+        return ComposedModalityTransform(transforms=transforms)
 
 
 class RealmanRightArm(BaseDataConfig):
@@ -1456,18 +1660,18 @@ class UnifiedRobotDataConfig(BaseDataConfig):
         """
         self.dataset_type = dataset_type
         if dataset_type in [
-            'austin_buds_dataset_converted_externally_to_rlds_lerobot', 
-            'austin_sailor_dataset_converted_externally_to_rlds_lerobot', 
-            'bc_z_lerobot', 'berkeley_autolab_ur5_lerobot', 
-            'berkeley_fanuc_manipulation_lerobot', 'brdbench_20_lerobot', 
-            'bridge_orig_lerobot', 
-            'dlr_edan_shared_control_converted_externally_to_rlds_lerobot', 
-            'droid_lerobot', 'fractal20220817_data_lerobot', 
-            'iamlab_cmu_pickup_insert_converted_externally_to_rlds_lerobot', 
-            'jaco_play_lerobot', 'roboset_lerobot', 'roboturk_lerobot', 
-            'stanford_hydra_dataset_converted_externally_to_rlds_lerobot', 
-            'taco_play_lerobot', 'toto_lerobot', 
-            'ucsd_kitchen_dataset_converted_externally_to_rlds_lerobot', 
+            'austin_buds_dataset_converted_externally_to_rlds_lerobot',
+            'austin_sailor_dataset_converted_externally_to_rlds_lerobot',
+            'bc_z_lerobot', 'berkeley_autolab_ur5_lerobot',
+            'berkeley_fanuc_manipulation_lerobot', 'brdbench_20_lerobot',
+            'bridge_orig_lerobot',
+            'dlr_edan_shared_control_converted_externally_to_rlds_lerobot',
+            'droid_lerobot', 'fractal20220817_data_lerobot',
+            'iamlab_cmu_pickup_insert_converted_externally_to_rlds_lerobot',
+            'jaco_play_lerobot', 'roboset_lerobot', 'roboturk_lerobot',
+            'stanford_hydra_dataset_converted_externally_to_rlds_lerobot',
+            'taco_play_lerobot', 'toto_lerobot',
+            'ucsd_kitchen_dataset_converted_externally_to_rlds_lerobot',
             'utaustin_mutex_lerobot', 'viola_lerobot']:
             self.video_keys = ["video.image"]
             self.state_keys = ["state.arm", "state.gripper"]
@@ -1562,6 +1766,7 @@ class UnifiedRobotDataConfig(BaseDataConfig):
 
         return ComposedModalityTransform(transforms=transforms)
 
+
 ###########################################################################################
 
 DATA_CONFIG_MAP = {
@@ -1577,6 +1782,9 @@ DATA_CONFIG_MAP = {
     "unitree_g1_full_body": UnitreeG1FullBodyDataConfig(),
     "oxe_droid": OxeDroidDataConfig(),
     "agibot_genie1": AgibotGenie1DataConfig(),
+    #############################################
+    "libero_image_wrist": LiberoImageWristDataConfig(),
+    "libero_image": LiberoImageDataConfig(),
     #############################################
     "realman_rightarm": RealmanRightArm(),
     "realman_multiimg": RealmanMultiImg(),

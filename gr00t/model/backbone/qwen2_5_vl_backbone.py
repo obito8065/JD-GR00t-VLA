@@ -43,6 +43,8 @@ class Qwen2_5_VL_Backbone(nn.Module):
     def __init__(
         self,
         model_name_or_path: str = "Qwen/Qwen2.5-VL-3B-Instruct",
+        tune_llm: bool = False,
+        tune_visual: bool = False,
         select_layer: int = 1,
         reproject_vision: bool = False,
         use_flash_attention: bool = False,
@@ -83,6 +85,7 @@ class Qwen2_5_VL_Backbone(nn.Module):
             self.model.model.layers.pop(-1)
         
         self.select_layer = select_layer
+        self.set_trainable_parameters(tune_llm, tune_visual)
 
     def set_trainable_parameters(self, tune_llm: bool, tune_visual: bool):
         self.tune_llm = tune_llm
@@ -143,18 +146,6 @@ class Qwen2_5_VL_Backbone(nn.Module):
         self.set_frozen_modules_to_eval_mode()
 
         eagle_embeds, eagle_mask = self.forward_qwen(vl_input)
-
-        # YL (TODO HACK): to resolve DDP issue when tune_visual=True
-        # Ensure all trainable parameters in vision_model are used in the forward pass for DDP compatibility
-        if self.training and self.tune_visual:
-            dummy_term = torch.tensor(
-                0.0, device=eagle_embeds.device, dtype=eagle_embeds.dtype, requires_grad=True
-            )
-            for param in self.model.visual.parameters():
-                if param.requires_grad:
-                    dummy_term = dummy_term + 0.0 * param.sum()
-            eagle_embeds = eagle_embeds + dummy_term
-
         return BatchFeature(
             data={"backbone_features": eagle_embeds, "backbone_attention_mask": eagle_mask}
         )  # [B, T2, hidden_size]

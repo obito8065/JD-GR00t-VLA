@@ -53,6 +53,13 @@ class ArgsConfig:
     denoising_steps: int = 4
     """The number of denoising steps to use."""
 
+    api_token: str = None
+    """API token for authentication. If not provided, authentication is disabled."""
+
+    ########### qwen2.5-vl ##############
+    backbone_type: str = None
+    """VLM backbone. [eagle, qwen2_5_vl]"""
+
 
 #####################################################################################
 
@@ -80,10 +87,11 @@ def main(args: ArgsConfig):
             modality_transform=modality_transform,
             embodiment_tag=args.embodiment_tag,
             denoising_steps=args.denoising_steps,
+            backbone_type=args.backbone_type,
         )
 
         # Start the server
-        server = RobotInferenceServer(policy, port=args.port)
+        server = RobotInferenceServer(policy, port=args.port, api_token=args.api_token)
         server.run()
 
     elif args.client:
@@ -92,7 +100,9 @@ def main(args: ArgsConfig):
         # In this mode, we will send a random observation to the server and get an action back
         # This is useful for testing the server and client connection
         # Create a policy wrapper
-        policy_client = RobotInferenceClient(host=args.host, port=args.port)
+        policy_client = RobotInferenceClient(
+            host=args.host, port=args.port, api_token=args.api_token
+        )
 
         print("Available modality config available:")
         modality_configs = policy_client.get_modality_config()
