@@ -3,6 +3,7 @@
 echo -e "\n############## start pretrain ###############\n"
 source /vla/miniconda3/bin/activate groot
 DEBUG=false
+export DEFAULT_EAGLE_PATH=../Qwen2.5-VL-3B-Instruct
 
 if [ "$DEBUG" = "true" ]; then
     export CUDA_VISIBLE_DEVICES=0
@@ -16,16 +17,12 @@ else
     NUM_GPUS=8
     # GPU: 87046MiB/97871MiB, 754/16382 [24:10<7:15:08,  1.67s/it]
     BATCH_SIZE=64 
-    WORKERS=8
+    WORKERS=4
 fi
-
 SAVE_STEPS=5000 # 20000
 EPOCHS=10
 SOURCE_PATH=$(pwd)
 export PYTHONPATH=$SOURCE_PATH:$PYTHONPATH
-
-VLM_PATH=__DIR_OF_Qwen2.5-VL-3B-Instruct
-
 
 DATASET_DIR=/export1/vla/datasets/lerobot_oxe
 
@@ -52,25 +49,37 @@ dataset_list=(
     $DATASET_DIR/viola_lerobot
 )
 
-OUT_NAME=../outputs/pretrain_debug
-mkdir -p $OUT_NAME
+OUTPUT_DIR=../outputs/pretrain_qwen_v1.1
+if [ ! -d "$OUTPUT_DIR" ]; then
+  mkdir -p "$OUTPUT_DIR"
+fi
 
-python scripts/pretrain.py \
+script_path="$(realpath "$0")"
+cp "$script_path" "$OUTPUT_DIR"
+
+#########################################################
+# 预训练阶段: freeze VLM backbone, 微调阶段再训练ViT或LLM
+#########################################################
+
+python scripts/gr00t_finetune.py \
 --dataset_path ${dataset_list[@]} \
 --num-gpus $NUM_GPUS \
 --batch-size $BATCH_SIZE \
---output-dir $OUT_NAME \
+--output-dir $OUTPUT_DIR \
 --num-train-epochs $EPOCHS \
 --video-backend torchvision_av \
 --dataloader_num_workers $WORKERS \
 --base_model_path ../GR00T-N1.5-3B \
---no-balance-trajectory-weights \
 --action_horizon 16 \
 --report_to tensorboard \
 --save_steps $SAVE_STEPS \
 --no-instr-use-episode-index \
+--select_layer 12 \
+--update_backbone \
+--update_action_head \
 --backbone_type qwen2_5_vl \
---backbone-model-name-or-path $VLM_PATH
-
-# \
-# --tune-llm
+--backbone_model_name_or_path ../Qwen2.5-VL-3B-Instruct \
+--pretrain \
+--no-tune-llm \
+--no-tune-visual \
+2>&1 | tee -a "${OUTPUT_DIR}/training_log.txt"

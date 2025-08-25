@@ -900,12 +900,6 @@ class LiberoImageWristDataConfig(BaseDataConfig):
     observation_indices = [0]
     action_indices = list(range(16))
 
-    print(f"""
-===========================================
-        use ego-image + wrist-image
-===========================================
-    """)
-
     def modality_config(self):
         video_modality = ModalityConfig(
             delta_indices=self.observation_indices,
@@ -932,6 +926,11 @@ class LiberoImageWristDataConfig(BaseDataConfig):
         return modality_configs
 
     def transform(self):
+        print(f"""
+        ===========================================
+                use ego-image + wrist-image
+        ===========================================
+            """)
         transforms = [
             # video transforms
             VideoToTensor(apply_to=self.video_keys),
@@ -1003,12 +1002,6 @@ class LiberoImageDataConfig(BaseDataConfig):
     observation_indices = [0]
     action_indices = list(range(16))
 
-    print(f"""
-===========================================
-           only use ego-image
-===========================================
-    """)
-
     def modality_config(self):
         video_modality = ModalityConfig(
             delta_indices=self.observation_indices,
@@ -1035,6 +1028,11 @@ class LiberoImageDataConfig(BaseDataConfig):
         return modality_configs
 
     def transform(self):
+        print(f"""
+        ===========================================
+                   only use ego-image
+        ===========================================
+            """)
         transforms = [
             # video transforms
             VideoToTensor(apply_to=self.video_keys),
@@ -1712,7 +1710,7 @@ class UnifiedRobotDataConfig(BaseDataConfig):
 
         return modality_configs
 
-    def transform(self, update_vlm=False, vlm_path="") -> ModalityTransform:
+    def transform(self) -> ModalityTransform:
         transforms = [
             # video transforms
             VideoToTensor(apply_to=self.video_keys),
@@ -1752,17 +1750,6 @@ class UnifiedRobotDataConfig(BaseDataConfig):
                 max_action_dim=32,
             ),
         ]
-
-        if update_vlm:
-            transforms.pop()
-            qwen_vla_transform = QwenVLATransform(
-                state_horizon=len(self.observation_indices),
-                action_horizon=len(self.action_indices),
-                max_state_dim=64,
-                max_action_dim=32,
-            )
-            qwen_vla_transform.update_eagle_processor(qwen_path=vlm_path)
-            transforms.append(qwen_vla_transform)
 
         return ComposedModalityTransform(transforms=transforms)
 

@@ -31,7 +31,6 @@ python scripts/gr00t_finetune.py \
 --batch-size $BATCH_SIZE \
 --output-dir ${OUTPUT_DIR} \
 --max-steps $MAX_STEPS \
---data-config "${data_config[@]}" \
 --video-backend torchvision_av \
 --dataloader_num_workers 8 \
 --base_model_path ../GR00T-N1.5-3B \
@@ -39,7 +38,7 @@ python scripts/gr00t_finetune.py \
 --action_horizon 16 \
 --save_steps 5000 \
 --no-instr-use-episode-index \
---data-config libero_image_wrist \
+--data-config "${data_config[@]}" \
 --select_layer 12 \
 --update_backbone \
 --update_action_head \

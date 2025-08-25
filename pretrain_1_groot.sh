@@ -48,22 +48,28 @@ dataset_list=(
     $DATASET_DIR/viola_lerobot
 )
 
-OUT_NAME=../outputs/pretrain_v1.1
-mkdir -p $OUT_NAME
-set -x
-python scripts/pretrain.py \
+OUTPUT_DIR=../outputs/pretrain_groot_v1.1
+if [ ! -d "$OUTPUT_DIR" ]; then
+  mkdir -p "$OUTPUT_DIR"
+fi
+
+script_path="$(realpath "$0")"
+cp "$script_path" "$OUTPUT_DIR"
+
+python scripts/gr00t_finetune.py \
 --dataset_path ${dataset_list[@]} \
 --num-gpus $NUM_GPUS \
 --batch-size $BATCH_SIZE \
---output-dir $OUT_NAME \
+--output-dir $OUTPUT_DIR \
 --num-train-epochs $EPOCHS \
 --video-backend torchvision_av \
 --dataloader_num_workers $WORKERS \
 --base_model_path ../GR00T-N1.5-3B \
---no-balance-trajectory-weights \
 --action_horizon 16 \
 --report_to tensorboard \
 --save_steps $SAVE_STEPS \
 --no-instr-use-episode-index \
-2>&1 | tee -a "${OUT_NAME}/training_log.txt"
+--tune_visual \
+--pretrain \
+2>&1 | tee -a "${OUTPUT_DIR}/training_log.txt"
 # --tune-llm

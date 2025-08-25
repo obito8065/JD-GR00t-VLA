@@ -16,3 +16,5 @@ python scripts/groot_eval_libero.py \
 --data-config libero_image_wrist \
 --denoising-steps 4 \
 --backbone-type qwen2_5_vl
+
+# --model_path ../outputs/Qwen_ft_on_libero_tune_visual_random_dit_5w_step3w 

@@ -169,6 +169,7 @@ class GR00T_N1_5(PreTrainedModel):
         self.config.backbone_cfg["select_layer"] = self.backbone.select_layer
 
     def update_action_head(self, config: GR00T_N1_5_Config, dit_num_layers: int):
+        del self.action_head
         if dit_num_layers != -1:
             config.action_head_cfg["diffusion_model_cfg"]["num_layers"] = dit_num_layers
             self.config.action_head_cfg["diffusion_model_cfg"]["num_layers"] = dit_num_layers

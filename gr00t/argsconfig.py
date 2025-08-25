@@ -134,3 +134,6 @@ class ArgsConfig:
 
     dit_num_layers: int = -1
     """Layer num for DiT. -1 means use the default setting (16)."""
+
+    ########### pretrain #############
+    pretrain: bool = False

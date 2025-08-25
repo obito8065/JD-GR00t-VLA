@@ -1,18 +1,3 @@
-# SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
-# SPDX-License-Identifier: Apache-2.0
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-# http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-
 import os
 import subprocess
 import sys
@@ -28,7 +13,7 @@ from transformers import TrainingArguments
 
 from gr00t.data.dataset import LeRobotMixtureDataset, LeRobotSingleDataset
 from gr00t.data.schema import EmbodimentTag
-from gr00t.experiment.data_config import DATA_CONFIG_MAP
+from gr00t.experiment.data_config import DATA_CONFIG_MAP, UnifiedRobotDataConfig, DATASET_WEIGHTS
 from gr00t.experiment.runner import TrainRunner
 from gr00t.model.gr00t_n1 import GR00T_N1_5
 from gr00t.model.transforms import EMBODIMENT_TAG_MAPPING
@@ -40,19 +25,14 @@ from gr00t.argsconfig import ArgsConfig
 # main training function
 #####################################################################################
 
-
-def main(config: ArgsConfig):
-    """Main training function."""
-    # ------------ step 1: load dataset ------------
-    embodiment_tag = EmbodimentTag(config.embodiment_tag)
-
-    # # 1.1 modality configs and transforms
-    # data_config_cls = DATA_CONFIG_MAP[config.data_config]
-    # modality_configs = data_config_cls.modality_config()
-    # transforms = data_config_cls.transform()
-
-    # 1.2 data loader: we will use either single dataset or mixture dataset
+def load_finetune_dataset(config: ArgsConfig):
+    ## GR00T N-1.5 use the same transforms, modality configs, and embodiment tag for all datasets here,
+    ## in reality, you can use dataset from different modalities and embodiment tags
+    ## Ours: use different transforms
+    ## 1.1 modality configs and transforms
+    ## 1.2 data loader: we will use either single dataset or mixture dataset
     if len(config.dataset_path) == 1:
+        embodiment_tag = EmbodimentTag(config.embodiment_tag[0])
         data_config_cls = DATA_CONFIG_MAP[config.data_config[0]]
         modality_configs = data_config_cls.modality_config()
         transforms = data_config_cls.transform()
@@ -67,10 +47,14 @@ def main(config: ArgsConfig):
         )
     else:
         single_datasets = []
-        for p, q in zip(config.dataset_path, config.data_config):
+        if not (len(config.dataset_path) == len(config.data_config) == len(config.embodiment_tag)):
+            raise ValueError(f"Mismatched lengths: dataset_path({len(config.dataset_path)}), "
+                             f"data_config({len(config.data_config)}), "
+                             f"embodiment_tag({len(config.embodiment_tag)})")
+        for p, q, r in zip(config.dataset_path, config.data_config, config.embodiment_tag):
             assert os.path.exists(p), f"Dataset path {p} does not exist"
-            ## We use the same transforms, modality configs, and embodiment tag for all datasets here,
-            ## in reality, you can use dataset from different modalities and embodiment tags
+
+            embodiment_tag = EmbodimentTag(r)
             data_config_cls = DATA_CONFIG_MAP[q]
             modality_configs = data_config_cls.modality_config()
             transforms = data_config_cls.transform()
@@ -99,6 +83,75 @@ def main(config: ArgsConfig):
             },
         )
         print(f"Loaded {len(single_datasets)} datasets, with {config.dataset_path} ")
+
+    return train_dataset
+
+def load_pretrain_dataset(config: ArgsConfig):
+    embodiment_tag = EmbodimentTag("oxe_unified")
+    if len(config.dataset_path) == 1:
+        dataset_type = Path(config.dataset_path[0]).stem
+        data_config_cls = UnifiedRobotDataConfig(dataset_type=dataset_type)
+        modality_configs = data_config_cls.modality_config()
+        transforms = data_config_cls.transform()
+        train_dataset = LeRobotSingleDataset(
+            dataset_path=config.dataset_path[0],
+            modality_configs=modality_configs,
+            transforms=transforms,
+            embodiment_tag=embodiment_tag,  # This will override the dataset's embodiment tag to "new_embodiment"
+            video_backend=config.video_backend,
+            check_stats=False,
+            instr_use_episode_index=False,
+        )
+    else:
+        single_datasets = []
+        for p in config.dataset_path:
+            assert os.path.exists(p), f"Dataset path {p} does not exist"
+            dataset_type = Path(p).stem
+
+            data_config_cls = UnifiedRobotDataConfig(dataset_type=dataset_type)
+            modality_configs = data_config_cls.modality_config()
+            transforms = data_config_cls.transform()
+            dataset = LeRobotSingleDataset(
+                dataset_path=p,
+                modality_configs=modality_configs,
+                transforms=transforms,
+                embodiment_tag=embodiment_tag,
+                video_backend=config.video_backend,
+                check_stats=False,
+                instr_use_episode_index=False,
+            )
+            single_datasets.append(dataset)
+
+        data_mixture = []
+        for sub_dataset in single_datasets:
+            dataset_weight = DATASET_WEIGHTS[sub_dataset.dataset_name]
+            data_mixture.append(
+                (sub_dataset, dataset_weight)
+            )
+
+        train_dataset = LeRobotMixtureDataset(
+            data_mixture=data_mixture,
+            mode="train",
+            balance_dataset_weights=config.balance_dataset_weights,
+            balance_trajectory_weights=config.balance_trajectory_weights,
+            seed=42,
+            metadata_config={
+                "percentile_mixing_method": "weighted_average",
+            },
+            merge_metadata=False,
+            pretrain=True,
+        )
+        print(f"Loaded {len(single_datasets)} datasets, with {config.dataset_path} ")
+
+    return train_dataset
+
+def main(config: ArgsConfig):
+    """Main training function."""
+    # ------------ step 1: load dataset ------------
+    if not config.pretrain:
+        train_dataset = load_finetune_dataset(config)
+    else:
+        train_dataset = load_pretrain_dataset(config)
 
     # ------------ step 2: load model ------------
     model = GR00T_N1_5.from_pretrained(
@@ -177,8 +230,8 @@ enable_last_action_tokens={config.enable_last_action_tokens}
         warmup_ratio=config.warmup_ratio,
         lr_scheduler_type="cosine",
         logging_steps=10.0,
-        num_train_epochs=300,
-        max_steps=config.max_steps,
+        num_train_epochs=config.num_train_epochs, # 300,
+        max_steps=-1, # config.max_steps,
         save_strategy="steps",
         save_steps=config.save_steps,
         # evaluation_strategy="no",
