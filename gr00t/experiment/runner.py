@@ -37,6 +37,7 @@ class TrainRunner:
         training_args: TrainingArguments,
         train_dataset: LeRobotSingleDataset | LeRobotMixtureDataset,
         resume_from_checkpoint: bool = False,
+        use_dino: bool = False,
     ):
         self.training_args = training_args
         self.output_dir = Path(training_args.output_dir)
@@ -52,7 +53,13 @@ class TrainRunner:
         )
         print(f"Run name: {training_args.run_name}")
 
-        data_collator = DefaultDataCollator()
+        if not use_dino:
+            data_collator = DefaultDataCollator()
+        else:
+            import fusevla
+            DEFAULT_DINO_PATH = os.environ.get("DEFAULT_DINO_PATH",
+                os.path.join(os.path.dirname(fusevla.__file__), "models", "dinov3_vitL16"))
+            data_collator = DefaultDataCollator(dino_path=DEFAULT_DINO_PATH)
 
         # Make sure model_dtype and training_args dtype are compatible
         compute_dtype = torch.float16 if training_args.bf16 else torch.float32

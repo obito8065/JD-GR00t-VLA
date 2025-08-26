@@ -137,3 +137,5 @@ class ArgsConfig:
 
     ########### pretrain #############
     pretrain: bool = False
+
+    use_dino: bool = False

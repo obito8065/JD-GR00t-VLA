@@ -32,7 +32,7 @@ def load_finetune_dataset(config: ArgsConfig):
     ## 1.1 modality configs and transforms
     ## 1.2 data loader: we will use either single dataset or mixture dataset
     if len(config.dataset_path) == 1:
-        embodiment_tag = EmbodimentTag(config.embodiment_tag[0])
+        embodiment_tag = EmbodimentTag(config.embodiment_tag)
         data_config_cls = DATA_CONFIG_MAP[config.data_config[0]]
         modality_configs = data_config_cls.modality_config()
         transforms = data_config_cls.transform()
@@ -161,7 +161,8 @@ def main(config: ArgsConfig):
         tune_projector=config.tune_projector,  # action head's projector
         tune_diffusion_model=config.tune_diffusion_model,  # action head's DiT
         backbone_type=config.backbone_type,  # backbone type, currently only support qwen2_5_vl, eagle2
-        backbone_model_name_or_path=config.backbone_model_name_or_path
+        backbone_model_name_or_path=config.backbone_model_name_or_path,
+        use_dino=config.use_dino,
     )
 
     if config.update_backbone and config.backbone_type and config.backbone_model_name_or_path:
@@ -185,10 +186,11 @@ def main(config: ArgsConfig):
         if config.enable_last_action_tokens:
             model.action_head.update_configs(enable_last_action_tokens=config.enable_last_action_tokens)
 
-        print(f"""########################################
-####### enable latent embedding ########
-enable_last_action_tokens={config.enable_last_action_tokens}
-########################################""")
+        print(f"####### enable latent embedding ########\n"
+              f"enable_last_action_tokens={config.enable_last_action_tokens}\n")
+
+    if config.use_dino:
+        model.update_dino_vit()
 
     # Set the model's compute_dtype to bfloat16
     model.compute_dtype = "bfloat16"
@@ -250,6 +252,7 @@ enable_last_action_tokens={config.enable_last_action_tokens}
         model=model,
         training_args=training_args,
         resume_from_checkpoint=config.resume,
+        use_dino=config.use_dino
     )
 
     # 2.3 run experiment

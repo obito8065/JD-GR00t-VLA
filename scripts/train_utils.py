@@ -1,3 +1,6 @@
+import torch
+import torch.nn as nn
+
 def format_params(num_params: int) -> str:
     """
     将参数数量转换为更易读的格式（B/M/K）
@@ -75,10 +78,18 @@ def info_model(model, logger=None):
             param_count2 = count_params(module2)
             trainable2 = is_trainable(module2)
             print(f"  └─ {name1}.{name2}: {format_param_count(param_count2)}, 可训练: {trainable2}")
-            for name3, module3 in module2.named_children():
-                param_count3 = count_params(module3)
-                trainable3 = is_trainable(module3)
-                print(f"      └─ {name1}.{name2}.{name3}: {format_param_count(param_count3)}, 可训练: {trainable3}")
+            if isinstance(module2, nn.ModuleList):
+                for name3, module3 in module2.named_children():
+                    param_count3 = count_params(module3)
+                    trainable3 = is_trainable(module3)
+                    print(f"      └─ {name1}.{name2}.{name3}: {format_param_count(param_count3)}, 可训练: {trainable3}")
+                    print(f"      └─ {name1}.{name2}.1-{len(module2)}: {format_param_count(param_count3)}, 可训练: {trainable3}")
+                    break
+            else:
+                for name3, module3 in module2.named_children():
+                    param_count3 = count_params(module3)
+                    trainable3 = is_trainable(module3)
+                    print(f"      └─ {name1}.{name2}.{name3}: {format_param_count(param_count3)}, 可训练: {trainable3}")
     print(f"=============== model params ===============")
 
     print("=" * 50)

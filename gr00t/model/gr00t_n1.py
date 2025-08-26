@@ -34,6 +34,9 @@ from .action_head.flow_matching_action_head import (
 from .backbone import EagleBackbone
 from .backbone import Qwen2_5_VL_Backbone
 
+from fusevla.models.dinov3_vit.modeling_dinov3_vit import DINOv3ViTModel
+from fusevla.models.visual_tokenizer import PerceiverResampler
+
 BACKBONE_FEATURE_KEY = "backbone_features"
 ACTION_KEY = "action_pred"
 LOSS_KEY = "loss"
@@ -91,6 +94,7 @@ class GR00T_N1_5(PreTrainedModel):
         backbone_type: str = "eagle",
         backbone_model_name_or_path: str = None,
         select_layer: int = 12,
+        use_dino: bool = False,
     ):
         assert isinstance(config.backbone_cfg, dict)
         assert isinstance(config.action_head_cfg, dict)
@@ -120,6 +124,38 @@ class GR00T_N1_5(PreTrainedModel):
             self.vl_embedding_model = None
             self.future_tokens = None
             self.embedding_decode = nn.Identity()
+
+        self.use_dino = use_dino
+        if use_dino:
+            vis_dim = 2048
+            vis_latent = 128
+            DEFAULT_DINO_PATH = os.environ.get("DEFAULT_DINO_PATH")
+            self.dino_path = str(DEFAULT_DINO_PATH)
+            dino_vit_config = AutoConfig.from_pretrained(self.dino_path, trust_remote_code=True)
+            self.dino_vit = DINOv3ViTModel(dino_vit_config)
+            self.vit_linear = torch.nn.Linear(1024, vis_dim)
+
+            self.vision_tokenizer = PerceiverResampler(
+                dim=vis_dim,
+                dim_inner=vis_dim,
+                num_latents=vis_latent,
+                depth=6
+            )
+
+
+    def update_dino_vit(self):
+        del self.dino_vit
+        print(f"########### init dino v3 model ###########")
+        self.dino_vit = DINOv3ViTModel.from_pretrained(
+            self.dino_path, trust_remote_code=True
+        )
+        # 冻结整个DINOv3ViT模型
+        for param in self.dino_vit.parameters():
+            param.requires_grad = False
+        for param in self.vit_linear.parameters():
+            param.requires_grad = True
+        for param in self.vision_tokenizer.parameters():
+            param.requires_grad = True
 
     def update_action_horizon(self, action_horizon):
         self.action_horizon = action_horizon
@@ -317,6 +353,28 @@ class GR00T_N1_5(PreTrainedModel):
         backbone_inputs, action_inputs = self.prepare_input(inputs)
         backbone_outputs = self.backbone(backbone_inputs)
 
+        if self.use_dino:
+            vit_states = self.forward_dinov3(backbone_inputs['vit_inputs']) # [B, C, D]
+            vit_states = vit_states.view(batch_size, -1, vit_states.shape[-1])
+
+            backbone_features = backbone_outputs['backbone_features'] # [B, L, D]
+            # backbone_attention_mask = backbone_outputs['backbone_attention_mask'] # [B, L]
+
+            concatenated_features = torch.cat((vit_states, backbone_features), dim=1)
+            # vit_attention_mask = torch.ones((concatenated_features.shape[0], vit_states.shape[1]), dtype=torch.long,
+            #                                 device=concatenated_features.device)
+            # backbone_attention_mask = backbone_outputs['backbone_attention_mask']
+            # concatenated_attention_mask = torch.cat((vit_attention_mask, backbone_attention_mask), dim=1)
+
+            fuse_features = self.vision_tokenizer(
+                concatenated_features.unsqueeze(1).unsqueeze(1)
+            ).squeeze(1)
+
+            backbone_outputs['backbone_features'] = fuse_features
+            backbone_outputs['backbone_attention_mask'] = torch.ones(
+                (fuse_features.shape[0], fuse_features.shape[1]), dtype=torch.long,
+                        device=fuse_features.device)
+
         if self.vl_embedding_model is not None:
             action_head_outputs = self.action_head(backbone_outputs, action_inputs, future_tokens=future_tokens_batch)
 
@@ -334,6 +392,14 @@ class GR00T_N1_5(PreTrainedModel):
             action_head_outputs = self.action_head(backbone_outputs, action_inputs)
         self.validate_data(action_head_outputs, backbone_outputs, is_training=True)
         return action_head_outputs
+
+
+    def forward_dinov3(self, vit_inputs):
+        outputs = self.dino_vit(vit_inputs)
+        # [cls_token, 4 register_tokens, patch_embeddings： 14*14]
+        last_hidden_state = outputs['last_hidden_state'][:, 5:, :].contiguous()
+        vit_states = self.vit_linear(last_hidden_state)
+        return vit_states
 
     def get_action(
         self,

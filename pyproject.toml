@@ -18,7 +18,8 @@ authors = [
 requires-python = ">=3.10"
 dependencies = [
     "albumentations==1.4.18",
-    "av==12.3.0",
+#    "av==12.3.0",
+    "av==15.0.0", # video: 防止内存爆炸
     "blessings==1.7",
     "decord==0.6.0; platform_system != 'Darwin'",
     "eva-decord==0.6.1; platform_system == 'Darwin'",
@@ -49,11 +50,14 @@ dependencies = [
     "fastparquet==2024.11.0",
     "accelerate==1.2.1",
     "peft==0.14.0",
-    "protobuf==3.20.3",
+#    "protobuf==3.20.3",
+    "protobuf==5.29.0",
     "onnx==1.15.0",
     "tyro",
     "pytest",
     "peft",
+    "transformers==4.51.3",
+    "torch==2.5.1",
 ]
 
 [project.optional-dependencies]

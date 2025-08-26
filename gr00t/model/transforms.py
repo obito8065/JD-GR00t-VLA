@@ -35,6 +35,7 @@ from gr00t.data.transform.base import InvertibleModalityTransform
 from .backbone.eagle_backbone import DEFAULT_EAGLE_PATH
 from .backbone.qwen_vl_utils import process_vision_info
 
+from fusevla.models.dinov3_vit.image_processing_dinov3_vit_fast import DINOv3ViTImageProcessorFast
 
 def formalize_language(language: str) -> str:
     """
@@ -53,8 +54,13 @@ def build_eagle_processor(eagle_path: str) -> ProcessorMixin:
     eagle_processor.tokenizer.padding_side = "left"
     return eagle_processor
 
+def build_dino_processor(pretrained_path: str):
+    processor = DINOv3ViTImageProcessorFast.from_pretrained(
+        pretrained_path, trust_remote_code=True, use_fast=True
+    )
+    return processor
 
-def collate(features: List[dict], eagle_processor) -> dict:
+def collate(features: List[dict], eagle_processor, dino_processor=None) -> dict:
     batch = {}
     keys = features[0].keys()
 
@@ -72,6 +78,11 @@ def collate(features: List[dict], eagle_processor) -> dict:
             eagle_inputs = eagle_processor(
                 text=text_list, images=image_inputs, return_tensors="pt", padding=True
             )
+
+            if dino_processor is not None:
+                vit_inputs = dino_processor(images=image_inputs, return_tensors="pt")
+                batch['vit_inputs'] = vit_inputs['pixel_values']
+
             for k, v in eagle_inputs.items():
                 k = "eagle_" + k
                 batch[k] = v
@@ -96,12 +107,16 @@ def collate(features: List[dict], eagle_processor) -> dict:
 
 
 class DefaultDataCollator(DataCollatorMixin):
-    def __init__(self, eagle_path: str = DEFAULT_EAGLE_PATH):
+    def __init__(self, eagle_path: str = DEFAULT_EAGLE_PATH, dino_path: str = None):
         super().__init__()
         self.eagle_processor = build_eagle_processor(eagle_path)
+        if dino_path is not None:
+            self.dino_processor = build_dino_processor(dino_path)
+        else:
+            self.dino_processor = None
 
     def __call__(self, features: List[Dict[str, Any]]) -> Dict[str, Any]:
-        return collate(features, self.eagle_processor)
+        return collate(features, self.eagle_processor, self.dino_processor)
 
 
 class GR00TTransform(InvertibleModalityTransform):
