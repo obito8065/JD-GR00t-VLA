@@ -32,7 +32,14 @@ def load_finetune_dataset(config: ArgsConfig):
     ## 1.1 modality configs and transforms
     ## 1.2 data loader: we will use either single dataset or mixture dataset
     if len(config.dataset_path) == 1:
-        embodiment_tag = EmbodimentTag(config.embodiment_tag)
+
+        if isinstance(config.embodiment_tag, list):
+            embodiment_tag = EmbodimentTag(config.embodiment_tag[0])
+        elif isinstance(config.embodiment_tag, str):
+            embodiment_tag = EmbodimentTag(config.embodiment_tag)
+        else:
+            raise NotImplementedError
+        
         data_config_cls = DATA_CONFIG_MAP[config.data_config[0]]
         modality_configs = data_config_cls.modality_config()
         transforms = data_config_cls.transform()
@@ -233,7 +240,7 @@ def main(config: ArgsConfig):
         lr_scheduler_type="cosine",
         logging_steps=10.0,
         num_train_epochs=config.num_train_epochs, # 300,
-        max_steps=-1, # config.max_steps,
+        max_steps=config.max_steps, # If > 0: set total number of training steps to perform. Override num_train_epochs.
         save_strategy="steps",
         save_steps=config.save_steps,
         # evaluation_strategy="no",

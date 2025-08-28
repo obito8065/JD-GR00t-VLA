@@ -1,5 +1,7 @@
 #!/bin/bash
 # export CUDA_VISIBLE_DEVICES=0
+export CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7
+NUM_GPUS=8
 
 SOURCE_PATH=$(pwd)
 export PYTHONPATH=$SOURCE_PATH:$PYTHONPATH
@@ -15,11 +17,17 @@ dataset_list=(
 data_config=(
   "libero_image_wrist"
 )
-NUM_GPUS=8
-BATCH_SIZE=8
-MAX_STEPS=50000
 
-OUTPUT_DIR=../outputs/Qwen_ft_on_libero_tune_visual_random_dit_dino_5w
+BATCH_SIZE=8
+MAX_STEPS=50000 # num-train-epochs 32, 步长50000
+
+# exp-2 使用dino features,训练ViT ../outputs/Qwen_ft_on_libero_tune_visual_random_dit_dino_5w_25000
+# --tune_visual \
+#OUTPUT_DIR=../outputs/Qwen_ft_on_libero_tune_visual_random_dit_dino_5w
+
+# exp-4 使用dino features,不训练ViT
+OUTPUT_DIR=../outputs/Qwen_ft_on_libero_no_tune_visual_random_dit_dino_5w_bs8
+
 if [ ! -d "$OUTPUT_DIR" ]; then
   mkdir -p "$OUTPUT_DIR"
 fi
@@ -32,7 +40,6 @@ python scripts/gr00t_finetune.py \
 --num-gpus $NUM_GPUS \
 --batch-size $BATCH_SIZE \
 --output-dir ${OUTPUT_DIR} \
---max-steps $MAX_STEPS \
 --video-backend torchvision_av \
 --dataloader_num_workers 8 \
 --base_model_path ../GR00T-N1.5-3B \
@@ -46,7 +53,11 @@ python scripts/gr00t_finetune.py \
 --update_action_head \
 --backbone_type qwen2_5_vl \
 --backbone_model_name_or_path ../Qwen2.5-VL-3B-Instruct \
---tune_visual \
---use-dino \
-2>&1 | tee -a "${OUTPUT_DIR}/training_log.txt"
+--max-steps $MAX_STEPS \
+--use-dino
+
+# \
+# --num-train-epochs 40 \
+# --tune_visual \
+# 2>&1 | tee -a "${OUTPUT_DIR}/training_log.txt"
 

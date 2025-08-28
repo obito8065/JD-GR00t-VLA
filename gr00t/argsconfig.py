@@ -21,10 +21,10 @@ class ArgsConfig:
     batch_size: int = 32
     """Batch size per GPU for training."""
 
-    max_steps: int = 10000
-    """Maximum number of training steps."""
+    max_steps: int = -1
+    """Maximum number of training steps. If > 0: set total number of training steps to perform. Override num_train_epochs."""
 
-    num_train_epochs: int = 10
+    num_train_epochs: int = -1
 
     num_gpus: int = 1
     """Number of GPUs to use for training."""

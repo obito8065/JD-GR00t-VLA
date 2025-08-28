@@ -133,14 +133,16 @@ class GR00T_N1_5(PreTrainedModel):
             self.dino_path = str(DEFAULT_DINO_PATH)
             dino_vit_config = AutoConfig.from_pretrained(self.dino_path, trust_remote_code=True)
             self.dino_vit = DINOv3ViTModel(dino_vit_config)
-            self.vit_linear = torch.nn.Linear(1024, vis_dim)
+            # self.vit_linear = torch.nn.Linear(1024, vis_dim)
 
             self.vision_tokenizer = PerceiverResampler(
-                dim=vis_dim,
-                dim_inner=vis_dim,
-                num_latents=vis_latent,
+                dim=1024,
+                dim_inner=1024,
+                num_latents=64,
                 depth=6
             )
+
+            self.vit_linear = torch.nn.Linear(1024, vis_dim)
 
 
     def update_dino_vit(self):
@@ -355,25 +357,24 @@ class GR00T_N1_5(PreTrainedModel):
 
         if self.use_dino:
             vit_states = self.forward_dinov3(backbone_inputs['vit_inputs']) # [B, C, D]
-            vit_states = vit_states.view(batch_size, -1, vit_states.shape[-1])
+            vit_states = vit_states.view(batch_size, -1, vit_states.shape[-1]).contiguous()
 
             backbone_features = backbone_outputs['backbone_features'] # [B, L, D]
-            # backbone_attention_mask = backbone_outputs['backbone_attention_mask'] # [B, L]
 
-            concatenated_features = torch.cat((vit_states, backbone_features), dim=1)
-            # vit_attention_mask = torch.ones((concatenated_features.shape[0], vit_states.shape[1]), dtype=torch.long,
-            #                                 device=concatenated_features.device)
-            # backbone_attention_mask = backbone_outputs['backbone_attention_mask']
-            # concatenated_attention_mask = torch.cat((vit_attention_mask, backbone_attention_mask), dim=1)
+            with torch.cuda.amp.autocast(dtype=torch.float32, enabled=True):
+                fuse_features = self.vision_tokenizer(
+                    vit_states.unsqueeze(1).unsqueeze(1)
+                ).squeeze(1)
+                fuse_features = self.vit_linear(fuse_features)
 
-            fuse_features = self.vision_tokenizer(
-                concatenated_features.unsqueeze(1).unsqueeze(1)
-            ).squeeze(1)
+            concatenated_features = torch.cat((backbone_features, fuse_features), dim=1)
+            vit_attention_mask = torch.ones((concatenated_features.shape[0], fuse_features.shape[1]), dtype=torch.long,
+                                                device=concatenated_features.device)
+            backbone_attention_mask = backbone_outputs['backbone_attention_mask']
+            concatenated_attention_mask = torch.cat((backbone_attention_mask, vit_attention_mask), dim=1)
 
-            backbone_outputs['backbone_features'] = fuse_features
-            backbone_outputs['backbone_attention_mask'] = torch.ones(
-                (fuse_features.shape[0], fuse_features.shape[1]), dtype=torch.long,
-                        device=fuse_features.device)
+            backbone_outputs['backbone_features'] = concatenated_features
+            backbone_outputs['backbone_attention_mask'] = concatenated_attention_mask
 
         if self.vl_embedding_model is not None:
             action_head_outputs = self.action_head(backbone_outputs, action_inputs, future_tokens=future_tokens_batch)
@@ -398,8 +399,8 @@ class GR00T_N1_5(PreTrainedModel):
         outputs = self.dino_vit(vit_inputs)
         # [cls_token, 4 register_tokens, patch_embeddings： 14*14]
         last_hidden_state = outputs['last_hidden_state'][:, 5:, :].contiguous()
-        vit_states = self.vit_linear(last_hidden_state)
-        return vit_states
+        # vit_states = self.vit_linear(last_hidden_state)
+        return last_hidden_state
 
     def get_action(
         self,

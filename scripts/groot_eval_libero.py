@@ -49,6 +49,7 @@ class ArgsConfig:
     backbone_type: str = None
     """VLM backbone. [eagle2, eagle2_5, qwen2_5_vl]"""
 
+    use_dino: bool = False
 
 #####################################################################################
 
@@ -78,6 +79,7 @@ def main(args: ArgsConfig):
             denoising_steps=args.denoising_steps,
             enable_latent_embedding=args.enable_latent_embedding,
             backbone_type=config.backbone_type,
+            use_dino=config.use_dino,
         )
         # Get the supported modalities for the policy
         modality = policy.get_modality_config()
