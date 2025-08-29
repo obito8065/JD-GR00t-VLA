@@ -11,7 +11,7 @@ set -x
 export DEFAULT_EAGLE_PATH=../Qwen2.5-VL-3B-Instruct
 python scripts/groot_eval_libero.py \
 --server \
---model_path ../outputs/Qwen_ft_on_libero_tune_visual_random_dit_5w_step3w \
+--model_path ../outputs/Qwen_ft_on_libero_no_tune_visual_use_pretrainvla_5w_step50000 \
 --embodiment-tag new_embodiment \
 --data-config libero_image_wrist \
 --denoising-steps 4 \

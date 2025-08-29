@@ -90,6 +90,10 @@ def info_model(model, logger=None):
                     param_count3 = count_params(module3)
                     trainable3 = is_trainable(module3)
                     print(f"      └─ {name1}.{name2}.{name3}: {format_param_count(param_count3)}, 可训练: {trainable3}")
+
+            if name2 == "0":
+                print(f"  └─ {name1}.1-{len(module1)}: {format_param_count(param_count2)}, 可训练: {trainable2}")
+                break
     print(f"=============== model params ===============")
 
     print("=" * 50)

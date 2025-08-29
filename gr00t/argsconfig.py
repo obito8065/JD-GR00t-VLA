@@ -139,3 +139,5 @@ class ArgsConfig:
     pretrain: bool = False
 
     use_dino: bool = False
+
+    use_time_aware_action_head: bool = False

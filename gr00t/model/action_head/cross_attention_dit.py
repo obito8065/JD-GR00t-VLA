@@ -36,7 +36,7 @@ class TimestepEncoder(nn.Module):
 
     def forward(self, timesteps):
         dtype = next(self.parameters()).dtype
-        timesteps_proj = self.time_proj(timesteps).to(dtype)
+        timesteps_proj = self.time_proj(timesteps).to(dtype) # [bs] -> [bs, channel]
         timesteps_emb = self.timestep_embedder(timesteps_proj)  # (N, D)
         return timesteps_emb
 
@@ -61,9 +61,9 @@ class AdaLayerNorm(nn.Module):
         x: torch.Tensor,
         temb: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
-        temb = self.linear(self.silu(temb))
+        temb = self.linear(self.silu(temb)) # temb: [bs, D]
         scale, shift = temb.chunk(2, dim=1)
-        x = self.norm(x) * (1 + scale[:, None]) + shift[:, None]
+        x = self.norm(x) * (1 + scale[:, None]) + shift[:, None] # x:[B, L, D] 自动扩展维度
         return x
 
 
@@ -268,7 +268,7 @@ class DiT(ModelMixin, ConfigMixin):
         return_all_hidden_states: bool = False,
     ):
         # Encode timesteps
-        temb = self.timestep_encoder(timestep)
+        temb = self.timestep_encoder(timestep) # 离散的时间步  torch.Size([bs])
 
         # Process through transformer blocks - single pass through the blocks
         hidden_states = hidden_states.contiguous()

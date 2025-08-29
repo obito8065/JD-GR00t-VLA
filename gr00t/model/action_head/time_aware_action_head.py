@@ -1,0 +1,222 @@
+from collections import OrderedDict
+from typing import Optional
+import torch
+import torch.nn as nn
+from diffusers.models.embeddings import TimestepEmbedding, Timesteps
+from transformers import PreTrainedModel, PretrainedConfig
+
+class AdaLayerNorm(nn.Module):
+    def __init__(self, embedding_dim: int, time_embedding_dim: Optional[int] = None):
+        super().__init__()
+
+        if time_embedding_dim is None:
+            time_embedding_dim = embedding_dim
+
+        self.silu = nn.SiLU()
+        self.linear = nn.Linear(time_embedding_dim, 2 * embedding_dim, bias=True)
+        nn.init.zeros_(self.linear.weight)
+        nn.init.zeros_(self.linear.bias)
+
+        # elementwise_affine=False: 不创建可学习参数
+        self.norm = nn.LayerNorm(embedding_dim, elementwise_affine=False, eps=1e-6)
+
+    def forward(
+        self, x: torch.Tensor, timestep_embedding: torch.Tensor
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        emb = self.linear(self.silu(timestep_embedding))
+        shift, scale = emb.view(len(x), 1, -1).chunk(2, dim=-1)
+        x = self.norm(x) * (1 + scale) + shift
+        return x
+
+
+class SquaredReLU(nn.Module):
+    def forward(self, x: torch.Tensor):
+        return torch.square(torch.relu(x))
+
+
+class PerceiverAttentionBlock(nn.Module):
+    def __init__(
+        self, d_model: int, n_heads: int, time_embedding_dim: Optional[int] = None
+    ):
+        super().__init__()
+        self.attn = nn.MultiheadAttention(d_model, n_heads, batch_first=True)
+
+        self.mlp = nn.Sequential(
+            OrderedDict(
+                [
+                    ("c_fc", nn.Linear(d_model, d_model * 4)),
+                    ("sq_relu", SquaredReLU()),
+                    ("c_proj", nn.Linear(d_model * 4, d_model)),
+                ]
+            )
+        )
+
+        self.ln_1 = AdaLayerNorm(d_model, time_embedding_dim)
+        self.ln_2 = AdaLayerNorm(d_model, time_embedding_dim)
+        self.ln_ff = AdaLayerNorm(d_model, time_embedding_dim)
+
+    def attention(self, q: torch.Tensor, kv: torch.Tensor):
+        attn_output, attn_output_weights = self.attn(q, kv, kv, need_weights=False)
+        return attn_output
+
+    def forward(
+        self,
+        x: torch.Tensor,
+        latents: torch.Tensor,
+        timestep_embedding: torch.Tensor = None,
+    ):
+        normed_latents = self.ln_1(latents, timestep_embedding)
+        latents = latents + self.attention(
+            q=normed_latents,
+            kv=torch.cat([normed_latents, self.ln_2(x, timestep_embedding)], dim=1),
+        )
+        latents = latents + self.mlp(self.ln_ff(latents, timestep_embedding))
+        return latents
+
+
+class TimestepEncoder(nn.Module):
+    def __init__(self, time_channel, time_embedding_dim, compute_dtype=torch.float32):
+        super().__init__()
+        self.position = Timesteps(
+            time_channel, flip_sin_to_cos=True, downscale_freq_shift=0
+        )
+        self.time_embedding = TimestepEmbedding(
+            in_channels=time_channel,
+            time_embed_dim=time_embedding_dim,
+        )
+    def forward(self, timesteps):
+        dtype = next(self.parameters()).dtype
+        time_feature = self.position(timesteps).to(dtype=dtype)
+        time_feature = time_feature.unsqueeze(1)
+        time_embedding = self.time_embedding(time_feature)  # (N,1,D)
+        return time_embedding
+
+
+class TimeAwareActionHead_Config(PretrainedConfig):
+    model_type = "TimeAwareActionHead"
+    def __init__(
+        self,
+        time_channel: int = 320,
+        time_embedding_dim: int = 768,
+        time_out_dim: int = None,
+        action_dim=1536,
+        vl_input_dim=2048,
+        heads: int = 16,
+        layers: int = 16,
+        output_dim=1024,
+        compute_dtype=torch.float32,
+        initializer_range=0.02,
+        **kwargs,
+    ):
+        self.time_channel = time_channel
+        self.time_embedding_dim = time_embedding_dim
+        self.time_out_dim = time_out_dim
+        self.action_dim = action_dim
+        self.vl_input_dim = vl_input_dim
+        self.heads = heads
+        self.layers = layers
+        self.output_dim = output_dim
+        self.compute_dtype = compute_dtype
+        self.initializer_range = initializer_range
+        super().__init__(**kwargs)
+
+class TimeAwareActionHead(PreTrainedModel):
+    supports_gradient_checkpointing = True
+    config_class = TimeAwareActionHead_Config
+    def __init__(self,
+        config: TimeAwareActionHead_Config,
+    ):
+        super().__init__(config)
+        self.config = config
+        self.vl_input_dim = self.config.vl_input_dim
+        self.output_dim = self.config.output_dim
+        self.action_dim = self.config.action_dim
+
+        self.time_encoder = TimestepEncoder(
+            time_channel=self.config.time_channel,
+            time_embedding_dim=self.config.time_embedding_dim,
+            compute_dtype=self.config.compute_dtype
+        )
+
+        self.time_aware_linear = nn.Linear(
+            self.config.time_embedding_dim, self.action_dim, bias=True
+        )
+
+        if self.vl_input_dim is not None:
+            self.proj_in = nn.Linear(self.vl_input_dim, self.action_dim)
+
+        self.perceiver_block = PerceiverAttentionBlock(
+            self.action_dim, self.config.heads, time_embedding_dim=self.config.time_embedding_dim,
+        )
+
+        self.perceiver_blocks = nn.Sequential(
+            *[
+                PerceiverAttentionBlock(
+                    self.action_dim, self.config.heads, time_embedding_dim=self.config.time_embedding_dim,
+                )
+                for _ in range(self.config.layers)
+            ]
+        )
+
+        if self.output_dim is not None:
+            self.proj_out = nn.Sequential(
+                nn.Linear(self.action_dim, self.output_dim), nn.LayerNorm(self.output_dim)
+            )
+
+        print(
+            "Total number of TimeAwareActionHead parameters: ",
+            sum(p.numel() for p in self.parameters() if p.requires_grad),
+        )
+
+    def init_weights(self):
+        for module in self.children():
+            module.apply(self._init_weights)
+
+    def _init_weights(self, module):
+        """Initialize the weights"""
+        if isinstance(module, nn.Linear):
+            module.weight.data.normal_(mean=0.0, std=self.config.initializer_range)
+            if module.bias is not None:
+                module.bias.data.zero_()
+        elif isinstance(module, nn.Embedding):
+            nn.init.normal_(module.weight, mean=0.0, std=self.config.initializer_range)
+            if module.padding_idx is not None:
+                nn.init.zeros_(module.weight[module.padding_idx])
+        elif isinstance(module, nn.LayerNorm):
+            if module.weight is not None:
+                nn.init.ones_(module.weight)
+            if module.bias is not None:
+                nn.init.zeros_(module.bias)
+
+    def forward(
+        self,
+        latents: torch.Tensor,  # Shape: (B, T, D)
+        visual_language_states: torch.Tensor,  # Shape: (B, S, D)
+        timestep: Optional[torch.LongTensor] = None,
+    ):
+        time_embedding = self.time_encoder(timestep)
+
+        latents = latents + self.time_aware_linear(
+            torch.nn.functional.silu(time_embedding)
+        )
+
+        if self.vl_input_dim is not None:
+            visual_language_states = self.proj_in(visual_language_states)
+
+        for l_block in self.perceiver_blocks:
+            latents = l_block(
+                x=visual_language_states,
+                latents=latents,
+                timestep_embedding=time_embedding,
+            )
+
+        if self.output_dim is not None:
+            latents = self.proj_out(latents)
+
+        return latents
+
+
+# register
+from transformers import AutoConfig,AutoModel
+AutoConfig.register("TimeAwareActionHead", TimeAwareActionHead_Config)
+AutoModel.register(TimeAwareActionHead_Config, TimeAwareActionHead)

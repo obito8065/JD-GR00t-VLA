@@ -5,7 +5,7 @@
 
 - 0828
   - python scripts/groot_eval_libero.py --server --model_path ../outputs/Qwen_ft_on_libero_tune_visual_use_pretrainvla_5w --embodiment-tag new_embodiment --data-config libero_image_wrist --denoising-steps 4 --backbone-type qwen2_5_vl
-    - INFO:root:Total success rate: 0.86 | checkpoint-50000
+    - 使用预训练, 训练ViT的评测结果: INFO:root:Total success rate: 0.86 | checkpoint-50000
     问题: 预训练和微调使用的embodiment id不一致,我们希望去掉embodiment id,转为使用普通的state encoder和action encoder.
   
   - exp-2 使用dino features,训练ViT bash ft_5_qwen_dino_libero.sh | bs16, 25000步等价于bs8的50000步
@@ -19,6 +19,8 @@
       action features, 然后拼接好后再继续self-attention. 每层反复这样操作.
 
   - exp-3 使用预训练,不训练ViT的: bash ft_6_qwen_on_libero_use_pretrain.sh >> ../outputs/Qwen_ft_on_libero_no_tune_visual_use_pretrainvla_5w/trainlog.log 2>&1 & 
+    - 评测结果: ../outputs/Qwen_ft_on_libero_no_tune_visual_use_pretrainvla_5w_step50000 | Total success rate: 0.78 | 训练50000步,Loss仅下降到0.1左右.
+      预训练阶段和微调阶段: VLM都freeze了.
 
   - exp-4 使用dino features,不训练ViT: bash ft_5_qwen_dino_libero.sh >> ../outputs/Qwen_ft_on_libero_no_tune_visual_random_dit_dino_5w_bs8/trainlog.log 2>&1 &
 ```

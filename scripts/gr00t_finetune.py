@@ -170,9 +170,11 @@ def main(config: ArgsConfig):
         backbone_type=config.backbone_type,  # backbone type, currently only support qwen2_5_vl, eagle2
         backbone_model_name_or_path=config.backbone_model_name_or_path,
         use_dino=config.use_dino,
+        use_time_aware_action_head=config.use_time_aware_action_head,
     )
 
     if config.update_backbone and config.backbone_type and config.backbone_model_name_or_path:
+        print(f"================== VLA Update Backbone ====================")
         model.update_backbone(
             backbone_type=config.backbone_type,
             backbone_model_name_or_path=config.backbone_model_name_or_path,
@@ -181,7 +183,8 @@ def main(config: ArgsConfig):
             select_layer=config.select_layer,  # select_layer=1 means we will use the first layer of the backbone
         )
 
-    if config.update_action_head:
+    if config.update_action_head and not config.use_time_aware_action_head:
+        print(f"================== VLA Update Action Head ====================")
         model.update_action_head(model.config, dit_num_layers=config.dit_num_layers)
 
     if config.enable_latent_embedding:

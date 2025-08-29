@@ -24,7 +24,7 @@ import torch.nn.functional as F
 import tree
 from huggingface_hub import snapshot_download
 from huggingface_hub.errors import HFValidationError, RepositoryNotFoundError
-from transformers import AutoConfig, AutoModel, PretrainedConfig, PreTrainedModel
+from transformers import AutoConfig, AutoModel, PretrainedConfig, PreTrainedModel, GPT2Config
 from transformers.feature_extraction_utils import BatchFeature
 
 from .action_head.flow_matching_action_head import (
@@ -95,6 +95,7 @@ class GR00T_N1_5(PreTrainedModel):
         backbone_model_name_or_path: str = None,
         select_layer: int = 12,
         use_dino: bool = False,
+        use_time_aware_action_head: bool = False,
     ):
         assert isinstance(config.backbone_cfg, dict)
         assert isinstance(config.action_head_cfg, dict)
@@ -110,6 +111,9 @@ class GR00T_N1_5(PreTrainedModel):
                 del self.config.backbone_cfg["eagle_path"]
         else:
             self.backbone = EagleBackbone(**config.backbone_cfg)
+
+        if use_time_aware_action_head:
+            config.action_head_cfg['use_time_aware_action_head'] = use_time_aware_action_head
 
         action_head_cfg = FlowmatchingActionHeadConfig(**config.action_head_cfg)
         self.action_head = FlowmatchingActionHead(action_head_cfg)
@@ -467,9 +471,16 @@ class GR00T_N1_5(PreTrainedModel):
             )
             local_model_path = pretrained_model_name_or_path
 
-        pretrained_model = super().from_pretrained(
-            local_model_path, local_model_path=local_model_path, **kwargs
-        )
+        if kwargs.get('use_time_aware_action_head', False):
+            # 从config初始化, from_pretrained不会均值初始化自定义ActionHead的模型参数
+            pretrained_config = GR00T_N1_5_Config.from_pretrained(local_model_path)
+            pretrained_model = GR00T_N1_5(config=pretrained_config, local_model_path=local_model_path, **kwargs)
+            print(f"================== VLA Load from config ====================")
+        else:
+            pretrained_model = super().from_pretrained(
+                local_model_path, local_model_path=local_model_path, **kwargs
+            )
+            print(f"================== VLA Load from pretrained ====================")
 
         pretrained_model.config.backbone_cfg["tune_llm"] = tune_llm
         pretrained_model.config.backbone_cfg["tune_visual"] = tune_visual

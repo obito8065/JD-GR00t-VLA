@@ -64,4 +64,5 @@ python scripts/gr00t_finetune.py \
 --pretrain \
 --no-tune-llm \
 --no-tune-visual \
-2>&1 | tee -a "${OUTPUT_DIR}/training_log.txt"
+--resume
+# 2>&1 | tee -a "${OUTPUT_DIR}/training_log.txt"

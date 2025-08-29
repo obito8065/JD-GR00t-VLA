@@ -28,6 +28,7 @@ from gr00t.model.action_head.action_encoder import (
 )
 
 from .cross_attention_dit import DiT, SelfAttentionTransformer
+from .time_aware_action_head import TimeAwareActionHead
 
 
 class CategorySpecificLinear(nn.Module):
@@ -153,6 +154,8 @@ class FlowmatchingActionHeadConfig(PretrainedConfig):
 
     vl_self_attention_cfg: dict = field(default=None)
 
+    initializer_range: float = field(default=0.02)
+
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         for key, value in kwargs.items():
@@ -171,7 +174,15 @@ class FlowmatchingActionHead(nn.Module):
         self.hidden_size = config.hidden_size
         self.input_embedding_dim = config.input_embedding_dim
 
-        self.model = DiT(**config.diffusion_model_cfg)
+        use_time_aware_action_head = getattr(config, 'use_time_aware_action_head', False)
+        self.use_time_aware_action_head = use_time_aware_action_head
+        if use_time_aware_action_head:
+            from gr00t.model.action_head.time_aware_action_head import TimeAwareActionHead_Config
+            time_aware_action_head_config = TimeAwareActionHead_Config()
+            config.diffusion_model_cfg = time_aware_action_head_config
+            self.model = TimeAwareActionHead(config=time_aware_action_head_config)
+        else:
+            self.model = DiT(**config.diffusion_model_cfg)
         self.action_dim = config.action_dim
         self.action_horizon = config.action_horizon
         self.num_inference_timesteps = config.num_inference_timesteps
@@ -214,6 +225,30 @@ class FlowmatchingActionHead(nn.Module):
 
         ############## V-L-A Alignment ##############
         self.enable_last_action_tokens = False
+
+        if use_time_aware_action_head:
+            self.init_weights()
+
+    def init_weights(self):
+        for name, model in self.named_children():
+            if name == "model":
+                model.init_weights()
+            elif name in ['vlln', 'vl_self_attention']:
+                for module in model.children():
+                    module.apply(self._init_weights)
+
+    def _init_weights(self, module):
+        """Initialize the weights"""
+        if isinstance(module, nn.Linear):
+            module.weight.data.normal_(mean=0.0, std=self.config.initializer_range)
+            if module.bias is not None:
+                module.bias.data.zero_()
+        elif isinstance(module, nn.Embedding):
+            module.weight.data.normal_(mean=0.0, std=self.config.initializer_range)
+            if module.padding_idx is not None:
+                module.weight.data[module.padding_idx].zero_()
+        elif isinstance(module, nn.LayerNorm):
+            nn.init.normal_(module.weight, mean=0.0, std=self.config.initializer_range)
 
     def update_configs(self, enable_last_action_tokens):
         self.enable_last_action_tokens = enable_last_action_tokens
@@ -351,13 +386,20 @@ class FlowmatchingActionHead(nn.Module):
         vl_attn_mask = backbone_output.backbone_attention_mask
 
         # DiT: 8 blocks, 先做cross-attention,后做self-attention,总共16个TransformerBlock
-        model_output = self.model(
-            hidden_states=sa_embs,
-            encoder_hidden_states=vl_embs,
-            encoder_attention_mask=vl_attn_mask,
-            timestep=t_discretized,
-            return_all_hidden_states=return_all_hidden_states,  # NOTE (YL): not using flare now
-        )
+        if self.use_time_aware_action_head:
+            model_output = self.model(
+                latents=sa_embs,
+                visual_language_states=vl_embs,
+                timestep=t_discretized,
+            )
+        else:
+            model_output = self.model(
+                hidden_states=sa_embs,
+                encoder_hidden_states=vl_embs,
+                encoder_attention_mask=vl_attn_mask,
+                timestep=t_discretized,
+                return_all_hidden_states=return_all_hidden_states,  # NOTE (YL): not using flare now
+            )
 
         if future_tokens is not None:
             layer_idx = 6 # FLARE: layer-6 activations
