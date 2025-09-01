@@ -145,10 +145,6 @@ class TimeAwareActionHead(PreTrainedModel):
         if self.vl_input_dim is not None:
             self.proj_in = nn.Linear(self.vl_input_dim, self.action_dim)
 
-        self.perceiver_block = PerceiverAttentionBlock(
-            self.action_dim, self.config.heads, time_embedding_dim=self.config.time_embedding_dim,
-        )
-
         self.perceiver_blocks = nn.Sequential(
             *[
                 PerceiverAttentionBlock(

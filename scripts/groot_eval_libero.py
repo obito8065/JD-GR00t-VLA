@@ -51,6 +51,8 @@ class ArgsConfig:
 
     use_dino: bool = False
 
+    use_time_aware_action_head: bool = False
+
 #####################################################################################
 
 
@@ -80,6 +82,7 @@ def main(args: ArgsConfig):
             enable_latent_embedding=args.enable_latent_embedding,
             backbone_type=config.backbone_type,
             use_dino=config.use_dino,
+            use_time_aware_action_head=config.use_time_aware_action_head,
         )
         # Get the supported modalities for the policy
         modality = policy.get_modality_config()

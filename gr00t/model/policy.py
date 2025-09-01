@@ -75,6 +75,7 @@ class Gr00tPolicy(BasePolicy):
         backbone_type=None,
         backbone_model_name_or_path=None,
         use_dino=False,
+        use_time_aware_action_head=False,
     ):
         """
         Initialize the Gr00tPolicy.
@@ -110,7 +111,12 @@ class Gr00tPolicy(BasePolicy):
             self.embodiment_tag = embodiment_tag
 
         # Load model
-        self._load_model(model_path, backbone_type=backbone_type, enable_latent_alignment=enable_latent_embedding, use_dino=use_dino)
+        self._load_model(model_path, 
+                         backbone_type=backbone_type, 
+                         enable_latent_alignment=enable_latent_embedding, 
+                         use_dino=use_dino,
+                         use_time_aware_action_head=use_time_aware_action_head,
+                         )
 
         if action_horizon is not None:
             self.model.update_action_horizon(action_horizon)
@@ -245,11 +251,23 @@ class Gr00tPolicy(BasePolicy):
                 return False
         return True
 
-    def _load_model(self, model_path, backbone_type=None, enable_latent_alignment=None, use_dino=False):
-
-        model = GR00T_N1_5.from_pretrained(model_path, backbone_type=backbone_type, torch_dtype=COMPUTE_DTYPE,
-                                           enable_latent_alignment=enable_latent_alignment,
-                                           use_dino=use_dino)
+    def _load_model(self, model_path, 
+                    backbone_type=None, 
+                    enable_latent_alignment=None, 
+                    use_dino=False, 
+                    use_time_aware_action_head=False
+                    ):
+        if use_time_aware_action_head:
+            model = GR00T_N1_5.from_pretrained(model_path, backbone_type=backbone_type, torch_dtype=COMPUTE_DTYPE,
+                                            enable_latent_alignment=enable_latent_alignment,
+                                            use_dino=use_dino,
+                                            use_time_aware_action_head=use_time_aware_action_head,
+                                            load_pretrained=True)
+        else:
+            model = GR00T_N1_5.from_pretrained(model_path, backbone_type=backbone_type, torch_dtype=COMPUTE_DTYPE,
+                                            enable_latent_alignment=enable_latent_alignment,
+                                            use_dino=use_dino,
+                                            load_pretrained=False)
 
         model.eval()  # Set model to eval mode
         model.to(device=self.device)  # type: ignore
