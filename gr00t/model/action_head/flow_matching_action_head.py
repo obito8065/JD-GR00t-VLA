@@ -478,12 +478,19 @@ class FlowmatchingActionHead(nn.Module):
                 sa_embs = torch.cat((state_features, action_features), dim=1)
 
             # Run model forward.
-            model_output = self.model(
-                hidden_states=sa_embs,
-                encoder_hidden_states=vl_embs,
-                timestep=timesteps_tensor,
-                return_all_hidden_states=False,
-            )
+            if self.use_time_aware_action_head:
+                model_output = self.model(
+                    latents=sa_embs,
+                    visual_language_states=vl_embs,
+                    timestep=timesteps_tensor,
+                )
+            else:
+                model_output = self.model(
+                    hidden_states=sa_embs,
+                    encoder_hidden_states=vl_embs,
+                    timestep=timesteps_tensor,
+                    return_all_hidden_states=False,
+                )
 
             if future_tokens is not None and not self.enable_last_action_tokens:
                 M = future_tokens.shape[1]

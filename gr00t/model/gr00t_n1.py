@@ -470,8 +470,10 @@ class GR00T_N1_5(PreTrainedModel):
                 f"Model not found or avail in the huggingface hub. Loading from local path: {pretrained_model_name_or_path}"
             )
             local_model_path = pretrained_model_name_or_path
-
-        if kwargs.get('use_time_aware_action_head', False):
+        
+        load_pretrained = kwargs.get("load_pretrained", False)
+        kwargs.pop("load_pretrained", None)
+        if kwargs.get('use_time_aware_action_head', False) and not load_pretrained:
             # 从config初始化, from_pretrained不会均值初始化自定义ActionHead的模型参数
             pretrained_config = GR00T_N1_5_Config.from_pretrained(local_model_path)
             pretrained_model = GR00T_N1_5(config=pretrained_config, local_model_path=local_model_path, **kwargs)
