@@ -178,9 +178,11 @@ class FlowmatchingActionHead(nn.Module):
         self.use_time_aware_action_head = use_time_aware_action_head
         if use_time_aware_action_head:
             from gr00t.model.action_head.time_aware_action_head import TimeAwareActionHead_Config
-            time_aware_action_head_config = TimeAwareActionHead_Config()
+            time_aware_action_head_config = TimeAwareActionHead_Config(**config.diffusion_model_cfg)
             config.diffusion_model_cfg = time_aware_action_head_config
             self.model = TimeAwareActionHead(config=time_aware_action_head_config)
+            self.input_embedding_dim = time_aware_action_head_config.action_dim
+            config.input_embedding_dim = time_aware_action_head_config.action_dim
         else:
             self.model = DiT(**config.diffusion_model_cfg)
         self.action_dim = config.action_dim

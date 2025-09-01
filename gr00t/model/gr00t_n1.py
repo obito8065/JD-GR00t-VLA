@@ -476,6 +476,7 @@ class GR00T_N1_5(PreTrainedModel):
         if kwargs.get('use_time_aware_action_head', False) and not load_pretrained:
             # 从config初始化, from_pretrained不会均值初始化自定义ActionHead的模型参数
             pretrained_config = GR00T_N1_5_Config.from_pretrained(local_model_path)
+            pretrained_config.action_head_cfg['diffusion_model_cfg'] =  kwargs.pop('time_aware_action_head_config', None)
             pretrained_model = GR00T_N1_5(config=pretrained_config, local_model_path=local_model_path, **kwargs)
             print(f"================== VLA Load from config ====================")
         else:

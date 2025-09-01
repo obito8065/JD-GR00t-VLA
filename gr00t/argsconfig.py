@@ -141,3 +141,7 @@ class ArgsConfig:
     use_dino: bool = False
 
     use_time_aware_action_head: bool = False
+
+    action_dim: int = 1536
+    action_heads: int = 16
+    action_layers: int = 16

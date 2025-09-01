@@ -39,7 +39,8 @@ class PerceiverAttentionBlock(nn.Module):
         self, d_model: int, n_heads: int, time_embedding_dim: Optional[int] = None
     ):
         super().__init__()
-        self.attn = nn.MultiheadAttention(d_model, n_heads, batch_first=True)
+        # head_dim = embed_dim // num_heads
+        self.attn = nn.MultiheadAttention(embed_dim=d_model, num_heads=n_heads, batch_first=True)
 
         self.mlp = nn.Sequential(
             OrderedDict(
@@ -108,6 +109,7 @@ class TimeAwareActionHead_Config(PretrainedConfig):
         initializer_range=0.02,
         **kwargs,
     ):
+        # head_dim = embed_dim(action_dim) // num_heads
         self.time_channel = time_channel
         self.time_embedding_dim = time_embedding_dim
         self.time_out_dim = time_out_dim
@@ -119,6 +121,20 @@ class TimeAwareActionHead_Config(PretrainedConfig):
         self.compute_dtype = compute_dtype
         self.initializer_range = initializer_range
         super().__init__(**kwargs)
+
+    def convert_to_dict(self):
+        return {
+            "time_channel": self.time_channel,
+            "time_embedding_dim": self.time_embedding_dim,
+            "time_out_dim": self.time_out_dim,
+            "action_dim": self.action_dim,
+            "vl_input_dim": self.vl_input_dim,
+            "heads": self.heads,
+            "layers": self.layers,
+            "output_dim": self.output_dim,
+            # "compute_dtype": self.compute_dtype, # issue: TypeError: Object of type dtype is not JSON serializable
+            "initializer_range": self.initializer_range,
+        }
 
 class TimeAwareActionHead(PreTrainedModel):
     supports_gradient_checkpointing = True

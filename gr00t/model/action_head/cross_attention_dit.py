@@ -216,7 +216,7 @@ class DiT(ModelMixin, ConfigMixin):
         super().__init__()
 
         self.attention_head_dim = attention_head_dim
-        self.inner_dim = self.config.num_attention_heads * self.config.attention_head_dim
+        self.inner_dim = self.config.num_attention_heads * self.config.attention_head_dim # 32 heads * head_dim 48 = 1536 d_model
         self.gradient_checkpointing = False
 
         # Timestep encoder

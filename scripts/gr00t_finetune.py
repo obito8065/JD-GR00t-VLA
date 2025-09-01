@@ -160,6 +160,16 @@ def main(config: ArgsConfig):
     else:
         train_dataset = load_pretrain_dataset(config)
 
+    if config.use_time_aware_action_head:
+        from gr00t.model.action_head.time_aware_action_head import TimeAwareActionHead_Config
+        action_head_config = TimeAwareActionHead_Config()
+        time_aware_action_head_config = action_head_config.convert_to_dict()
+        time_aware_action_head_config['action_dim'] = config.action_dim
+        time_aware_action_head_config['layers'] = config.action_layers
+        time_aware_action_head_config['heads'] = config.action_heads
+    else:
+        time_aware_action_head_config = None
+
     # ------------ step 2: load model ------------
     model = GR00T_N1_5.from_pretrained(
         pretrained_model_name_or_path=config.base_model_path,
@@ -171,6 +181,7 @@ def main(config: ArgsConfig):
         backbone_model_name_or_path=config.backbone_model_name_or_path,
         use_dino=config.use_dino,
         use_time_aware_action_head=config.use_time_aware_action_head,
+        time_aware_action_head_config=time_aware_action_head_config,
     )
 
     if config.update_backbone and config.backbone_type and config.backbone_model_name_or_path:
