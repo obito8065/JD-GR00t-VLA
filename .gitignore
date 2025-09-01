@@ -7,6 +7,8 @@ wandb/
 .github
 .github/
 
+*.mp4
+
 outputs
 outputs/
 
