@@ -480,6 +480,7 @@ class GR00T_N1_5(PreTrainedModel):
             pretrained_model = GR00T_N1_5(config=pretrained_config, local_model_path=local_model_path, **kwargs)
             print(f"================== VLA Load from config ====================")
         else:
+            kwargs.pop("time_aware_action_head_config", None)
             pretrained_model = super().from_pretrained(
                 local_model_path, local_model_path=local_model_path, **kwargs
             )

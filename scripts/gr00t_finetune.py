@@ -182,6 +182,7 @@ def main(config: ArgsConfig):
         use_dino=config.use_dino,
         use_time_aware_action_head=config.use_time_aware_action_head,
         time_aware_action_head_config=time_aware_action_head_config,
+        load_pretrained=config.load_pretrained,
     )
 
     if config.update_backbone and config.backbone_type and config.backbone_model_name_or_path:

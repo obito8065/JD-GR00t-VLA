@@ -24,3 +24,42 @@
 
   - exp-4 使用dino features,不训练ViT: bash ft_5_qwen_dino_libero.sh >> ../outputs/Qwen_ft_on_libero_no_tune_visual_random_dit_dino_5w_bs8/trainlog.log 2>&1 &
 ```
+
+```shell 
+2025-09-02 eval_4_qwenvla_on_libero.sh 评测模型性能:
+
+# 本地测试, 固定随机种子: set_seed_everywhere(args.seed=7)
+# 模型: ../outputs/Qwen_ft_on_libero_tune_visual_timeactionhead_12layers_5w_step45000 0.892 | 0.896 | 0.912 => 0.9
+# 将libero_10的max_steps从520修改为550(因为观察libero的failure video中似乎是操作步长不够?所以测试下改变推理策略),参考UniVLA. 模型不变,性能结果: 0.914 | 0.882(第二次测试0.906) | 0.906 => 0.9006 ？ 0。9086
+
+# 服务器测试: ../outputs/Qwen_ft_on_libero_tune_visual_timeactionhead_12layers_5w/checkpoint-50000
+# 性能: 0.886 | 0.902 | 0.908 => 0.8986
+# 服务器测试: ../outputs/Qwen_ft_on_libero_tune_visual_timeactionhead_12layers_5w/checkpoint-45000
+# 性能: 0.912 | 0.9 | 0.888 => 0.9
+# 服务器测试: ../outputs/Qwen_ft_on_libero_tune_visual_timeactionhead_12layers_5w/checkpoint-40000
+# 性能: 0.896 | 0.906 | 0.892 => 0.898
+
+# 本地测试 ../outputs/Qwen_ft_on_libero_tune_visual_timeactionhead_5w_step45000
+# 0.898 | 0.892 | 0.902 固定seed=7后,性能变化?
+# 注释 set_seed_everywhere(args.seed): 0.892 | 0.878 | 0.872
+
+# 改变解噪步长 --denoising-steps 8
+# Qwen_ft_on_libero_tune_visual_timeactionhead_5w_step40000 0.888 0.892
+# 本地测试,解噪步数=4: 0.886 0.906, 服务器测试:0.904
+# libero_env中的seed=7固定(/home/robot/pi/env/libero_sim/libero_env.py) 第1次测试 0.896 | 0.898
+# libero_env中的seed=7固定(/home/robot/pi/env/libero_sim/libero_env.py) 第2次测试 0.89 | 0.902
+
+# 新的时间感知动作头: --denoising-steps 4
+# Qwen_ft_on_libero_tune_visual_timeactionhead_5w/checkpoint-35000 0.878 0.882 0.882
+# Qwen_ft_on_libero_tune_visual_timeactionhead_5w/checkpoint-40000 0.91 0.9 0.89 => 0.9
+# Qwen_ft_on_libero_tune_visual_timeactionhead_5w/checkpoint-45000 0.902 0.906 0.888 => 0.898
+# Qwen_ft_on_libero_tune_visual_timeactionhead_5w/checkpoint-50000 0.908 0.88 0.882 => 0.89
+
+# Baseline
+# qwen-random_action_head-freeze_llm-tune_visual-libero_10_no_noops-max_steps_50000-bs_16 | 0.9
+
+# Dino特征通道融合-性能较差:
+# Qwen_ft_on_libero_no_tune_visual_random_dit_dino_5w_bs8_step50000 | 0.672
+# Qwen_ft_on_libero_tune_visual_random_dit_5w_step3w | 0.862
+# Qwen_ft_on_libero_tune_visual_random_dit_5w_step5w | 0.9
+```

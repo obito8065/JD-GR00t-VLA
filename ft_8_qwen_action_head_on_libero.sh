@@ -18,6 +18,7 @@ BATCH_SIZE=8
 MAX_STEPS=50000
 
 # new-exp: 加入新的TimeAwareActionHead
+echo "TimeAwareActionHead: change layers and heads"
 OUTPUT_DIR=../outputs/Qwen_ft_on_libero_tune_visual_timeactionhead_12layers_5w
 if [ ! -d "$OUTPUT_DIR" ]; then
   mkdir -p "$OUTPUT_DIR"

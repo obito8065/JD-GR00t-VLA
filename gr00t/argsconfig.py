@@ -145,3 +145,5 @@ class ArgsConfig:
     action_dim: int = 1536
     action_heads: int = 16
     action_layers: int = 16
+
+    load_pretrained: bool = False
