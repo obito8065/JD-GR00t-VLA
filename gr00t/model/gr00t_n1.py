@@ -220,19 +220,35 @@ class GR00T_N1_5(PreTrainedModel):
         print(f"\n================== update_action_head: dit_num_layers={dit_num_layers} ====================\n")
 
     def enable_latent_alignment(self, M, hidden_dim):
+        # QwenVL
         # sets the attribute directly in the instance's __dict__ without registering it in _modules
         # The model remains accessible via self.vl_embedding_model,
         # but the state dict will only include the parameters once
         # (under the backbone.eagle_model.vision_model. prefix).
-        object.__setattr__(self, 'vl_embedding_model', self.backbone.eagle_model.vision_model)
-        self.vl_embedding_model.requires_grad_(False)
-        self.vl_embedding_model.eval()
+        # object.__setattr__(self, 'vl_embedding_model', self.backbone.eagle_model.vision_model)
+        # self.vl_embedding_model.requires_grad_(False)
+        # self.vl_embedding_model.eval()
 
         self.future_tokens = nn.Embedding(M, hidden_dim)
         nn.init.normal_(self.future_tokens.weight, mean=0.0, std=0.02)
 
         # 2-layer MLP to decode predicted embeddings
-        self.embedding_decode = SimpleMLP(hidden_dim, hidden_dim, self.vl_embedding_model.config.hidden_size)
+        self.embedding_decode = SimpleMLP(hidden_dim, hidden_dim, 2048)
+
+    # def enable_latent_alignment(self, M, hidden_dim): # GR00T
+    #     # sets the attribute directly in the instance's __dict__ without registering it in _modules
+    #     # The model remains accessible via self.vl_embedding_model,
+    #     # but the state dict will only include the parameters once
+    #     # (under the backbone.eagle_model.vision_model. prefix).
+    #     object.__setattr__(self, 'vl_embedding_model', self.backbone.eagle_model.vision_model)
+    #     self.vl_embedding_model.requires_grad_(False)
+    #     self.vl_embedding_model.eval()
+    #
+    #     self.future_tokens = nn.Embedding(M, hidden_dim)
+    #     nn.init.normal_(self.future_tokens.weight, mean=0.0, std=0.02)
+    #
+    #     # 2-layer MLP to decode predicted embeddings
+    #     self.embedding_decode = SimpleMLP(hidden_dim, hidden_dim, self.vl_embedding_model.config.hidden_size)
 
     def validate_inputs(self, inputs):
         # NOTE -- this should be handled internally by the model

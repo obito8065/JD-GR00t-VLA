@@ -603,17 +603,25 @@ class LeRobotSingleDataset(Dataset):
         for modality in self.modality_keys:
             # Get the data corresponding to each key in the modality
             for key in self.modality_keys[modality]:
-                data[key] = self.get_data_by_modality(trajectory_id, modality, key, base_index)
+                if modality == 'video' and 'future' in key:
+                    video_key = key.replace("_future","")
+                    future_image = self.get_data_by_modality(trajectory_id, modality, video_key, base_index + 16)
+                    data[key] = future_image
+                else:
+                    data[key] = self.get_data_by_modality(trajectory_id, modality, key, base_index)
 
-        if self.enable_latent_embedding:
-            # timestep t + 16
-            modality = 'video'
-            video_key = self.modality_keys[modality][0]
-            future_image = self.get_data_by_modality(trajectory_id, modality, video_key, base_index + 16)
-            data[video_key] = np.concatenate([
-                data[video_key], # current image
-                future_image     # future image: timestep + 16
-            ], axis=0)
+        # if self.enable_latent_embedding:
+        #     # timestep t + 16
+        #     modality = 'video'
+        #     for video_key in self.modality_keys[modality]:
+        #         # video_key = self.modality_keys[modality][0]
+        #         future_image = self.get_data_by_modality(trajectory_id, modality, video_key, base_index + 16)
+        #         data[video_key] = np.concatenate([
+        #             data[video_key], # current image
+        #             future_image     # future image: timestep + 16
+        #         ], axis=0)
+
+
 
         return data
 

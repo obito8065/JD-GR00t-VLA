@@ -26,6 +26,29 @@
 ```
 
 ```shell 
+2025-09-04: @note: Latent Alignment代码被修改了,还未搭建完成
+2025-09-04: 预训练效果差,先解决预训练的问题
+
+2025-09-04 评测使用预训练参数的VLA模型
+# --model_path ../outputs/Qwen_ft_on_libero_tune_visual_timeactionhead_usepretrain_tag_5w/checkpoint-50000 --embodiment-tag new_embodiment
+# 性能: 0.84 0.852 0.856
+# --model_path ../outputs/Qwen_ft_on_libero_tune_visual_timeactionhead_usepretrain_tag_5w/checkpoint-45000 --embodiment-tag new_embodiment
+# 性能: 0.852 0.848 0.838
+# ../outputs/Qwen_ft_on_libero_tune_visual_timeactionhead_usepretrain_tag_5w/checkpoint-40000
+# 性能: 0.836 0.842 0.85
+
+2025-09-03 评测使用预训练参数的VLA模型:
+# --model_path ../outputs/Qwen_ft_on_libero_tune_visual_timeactionhead_usepretrain_5w_step45000 --embodiment-tag oxe_unified
+# 性能: 0.404 | 结果很差,分析:是否是使用相同embodiment_tag的原因?还是因为过拟合了呢. 看训练Loss下降的更低.
+# --model_path ../outputs/Qwen_ft_on_libero_tune_visual_timeactionhead_usepretrain_5w_step30000 --embodiment-tag oxe_unified
+# 性能: 0.398 | 对比使用不同的embodiment_tag
+# ../outputs/Qwen_ft_on_libero_tune_visual_timeactionhead_usepretrain_tag_5w_step15000 --embodiment-tag new_embodiment
+# 性能: 0.716
+# --model_path ../outputs/Qwen_ft_on_libero_tune_visual_timeactionhead_5w_20000 --embodiment-tag new_embodiment
+# 性能: 0.848
+# --model_path ../outputs/Qwen_ft_on_libero_tune_visual_timeactionhead_usepretrain_tag_5w_step20000 --embodiment-tag new_embodiment
+# 性能: 0.76
+
 2025-09-02 eval_4_qwenvla_on_libero.sh 评测模型性能:
 
 # 本地测试, 固定随机种子: set_seed_everywhere(args.seed=7)
@@ -60,6 +83,7 @@
 
 # Dino特征通道融合-性能较差:
 # Qwen_ft_on_libero_no_tune_visual_random_dit_dino_5w_bs8_step50000 | 0.672
+# 基础Baseline: 
 # Qwen_ft_on_libero_tune_visual_random_dit_5w_step3w | 0.862
 # Qwen_ft_on_libero_tune_visual_random_dit_5w_step5w | 0.9
 ```

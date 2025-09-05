@@ -39,7 +39,11 @@ def load_finetune_dataset(config: ArgsConfig):
             embodiment_tag = EmbodimentTag(config.embodiment_tag)
         else:
             raise NotImplementedError
-        
+
+        # TODO: ActionHead使用相同的Embodiment_Tag,微调性能变差
+        # if config.load_pretrained:
+        #     embodiment_tag = EmbodimentTag("oxe_unified")
+
         data_config_cls = DATA_CONFIG_MAP[config.data_config[0]]
         modality_configs = data_config_cls.modality_config()
         transforms = data_config_cls.transform()

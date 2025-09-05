@@ -29,11 +29,31 @@ export PYTHONPATH=$SOURCE_PATH:$PYTHONPATH
 DATASET_DIR=/export1/vla/datasets/lerobot_oxe
 
 dataset_list=(
+    # $DATASET_DIR/brdbench_20_lerobot
+    # $DATASET_DIR/bridge_orig_lerobot
+    $DATASET_DIR/austin_buds_dataset_converted_externally_to_rlds_lerobot
+    $DATASET_DIR/austin_sailor_dataset_converted_externally_to_rlds_lerobot
+    $DATASET_DIR/bc_z_lerobot
+    $DATASET_DIR/berkeley_autolab_ur5_lerobot
+    $DATASET_DIR/berkeley_fanuc_manipulation_lerobot
     $DATASET_DIR/brdbench_20_lerobot
     $DATASET_DIR/bridge_orig_lerobot
+    $DATASET_DIR/dlr_edan_shared_control_converted_externally_to_rlds_lerobot
+    $DATASET_DIR/droid_lerobot
+    $DATASET_DIR/fractal20220817_data_lerobot
+    $DATASET_DIR/iamlab_cmu_pickup_insert_converted_externally_to_rlds_lerobot
+    $DATASET_DIR/jaco_play_lerobot
+    $DATASET_DIR/roboset_lerobot
+    $DATASET_DIR/roboturk_lerobot # 单独再次生成
+    $DATASET_DIR/stanford_hydra_dataset_converted_externally_to_rlds_lerobot
+    $DATASET_DIR/taco_play_lerobot
+    $DATASET_DIR/toto_lerobot
+    $DATASET_DIR/ucsd_kitchen_dataset_converted_externally_to_rlds_lerobot
+    $DATASET_DIR/utaustin_mutex_lerobot
+    $DATASET_DIR/viola_lerobot
 )
 
-OUTPUT_DIR=../outputs/pretrain_qwen_bridge_brdbench_v1.3_freeze_vlm_timeactionhead
+OUTPUT_DIR=../outputs/pretrain_qwen_oxe_all_v1.4_freeze_vlm_timeactionhead
 if [ ! -d "$OUTPUT_DIR" ]; then
   mkdir -p "$OUTPUT_DIR"
 fi

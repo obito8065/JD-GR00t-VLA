@@ -18,7 +18,9 @@ BATCH_SIZE=8
 MAX_STEPS=50000
 
 # new-exp: 加入新的TimeAwareActionHead
-OUTPUT_DIR=../outputs/Qwen_ft_on_libero_tune_visual_timeactionhead_usepretrain_5w
+# OUTPUT_DIR=../outputs/Qwen_ft_on_libero_tune_visual_timeactionhead_usepretrain_5w 与预训练使用相同的embodiment_tag,性能较差
+OUTPUT_DIR=../outputs/Qwen_ft_on_libero_tune_visual_timeactionhead_usepretrain_tag_5w # 初始化使用不同的embodiment_tag
+
 if [ ! -d "$OUTPUT_DIR" ]; then
   mkdir -p "$OUTPUT_DIR"
 fi
@@ -44,9 +46,9 @@ python scripts/gr00t_finetune.py \
 --no-instr-use-episode-index \
 --data-config "${data_config[@]}" \
 --select_layer 12 \
---update_backbone \
 --backbone_type qwen2_5_vl \
 --backbone_model_name_or_path ../Qwen2.5-VL-3B-Instruct \
 --tune_visual \
 --use-time-aware-action-head \
---load_pretrained
+--load_pretrained \
+--no-update_backbone
