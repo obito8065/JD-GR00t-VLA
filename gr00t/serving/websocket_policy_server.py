@@ -28,11 +28,13 @@ class WebsocketPolicyServer:
         host: str = "0.0.0.0",
         port: int | None = None,
         metadata: dict | None = None,
+        chunk_size: int = 16,
     ) -> None:
         self._policy = policy
         self._host = host
         self._port = port
         self._metadata = metadata or {}
+        self.chunk_size = chunk_size
         logging.getLogger("websockets.server").setLevel(logging.INFO)
 
     def serve_forever(self) -> None:
@@ -65,6 +67,11 @@ class WebsocketPolicyServer:
                 # action = self._policy.infer(obs)
 
                 action = self._policy.get_action(obs)
+
+                action['action.position'] = action['action.position'][:self.chunk_size]
+                action['action.angle'] = action['action.angle'][:self.chunk_size]
+                action['action.gripper'] = action['action.gripper'][:self.chunk_size]
+
                 action_chunk = np.concatenate([
                     action['action.position'],
                     action['action.angle'],

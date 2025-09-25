@@ -103,6 +103,12 @@ class GR00T_N1_5(PreTrainedModel):
         super().__init__(config)
         self.local_model_path = local_model_path
 
+        if use_time_aware_action_head:
+            config.action_head_cfg['use_time_aware_action_head'] = use_time_aware_action_head
+
+        action_head_cfg = FlowmatchingActionHeadConfig(**config.action_head_cfg)
+        self.action_head = FlowmatchingActionHead(action_head_cfg)
+
         if isinstance(backbone_type, str) and "qwen" in backbone_type.lower():
             if not "model_name_or_path" in config.backbone_cfg:
                 config.backbone_cfg["model_name_or_path"] = backbone_model_name_or_path
@@ -111,12 +117,6 @@ class GR00T_N1_5(PreTrainedModel):
                 del self.config.backbone_cfg["eagle_path"]
         else:
             self.backbone = EagleBackbone(**config.backbone_cfg)
-
-        if use_time_aware_action_head:
-            config.action_head_cfg['use_time_aware_action_head'] = use_time_aware_action_head
-
-        action_head_cfg = FlowmatchingActionHeadConfig(**config.action_head_cfg)
-        self.action_head = FlowmatchingActionHead(action_head_cfg)
 
         self.action_horizon = config.action_horizon
         self.action_dim = config.action_dim

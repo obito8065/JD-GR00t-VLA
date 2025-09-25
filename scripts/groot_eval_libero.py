@@ -1,3 +1,6 @@
+import torch
+import random
+import os
 import dataclasses
 import enum
 import logging
@@ -55,8 +58,19 @@ class ArgsConfig:
 
 #####################################################################################
 
+def set_seed_everywhere(seed: int):
+    """Sets the random seed for Python, NumPy, and PyTorch functions."""
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
+    np.random.seed(seed)
+    random.seed(seed)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
+    os.environ["PYTHONHASHSEED"] = str(seed)
 
 def main(args: ArgsConfig):
+    set_seed_everywhere(0)
+
     if args.server:
         # Create a policy
         # The `Gr00tPolicy` class is being used to create a policy object that encapsulates
@@ -99,6 +113,7 @@ def main(args: ArgsConfig):
             host="0.0.0.0",
             port=args.port,
             metadata=policy_metadata,
+            chunk_size=16, # 修改chunk size
         )
         server.serve_forever()
 

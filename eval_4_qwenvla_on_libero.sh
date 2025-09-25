@@ -24,7 +24,16 @@ export DEFAULT_EAGLE_PATH=../Qwen2.5-VL-3B-Instruct
 # MODEL_PATH=../outputs/Qwen_ft_on_libero_tune_visual_timeactionhead_12layers_5w_step45000
 # MODEL_PATH=../outputs/Qwen_ft_on_libero_tune_visual_timeactionhead_5w_20000
 # MODEL_PATH=../outputs/Qwen_ft_on_libero_tune_visual_timeactionhead_usepretrain_tag_5w_step15000
-MODEL_PATH=../outputs/Qwen_ft_on_libero_tune_visual_timeactionhead_usepretrain_tag_5w_step20000
+# MODEL_PATH=../outputs/Qwen_ft_on_libero_tune_visual_timeactionhead_usepretrain_tag_5w_step20000
+
+# MODEL_PATH=../outputs/timeactionhead_tune_vit_libero_qwenvla_usepretrain_oxeall_tag_5w_step45000
+#MODEL_PATH=../outputs/timeactionhead_tune_vit_libero_qwenvla_usepretrain_oxeall_tag_5w_step50000/raw
+
+#MODEL_PATH=/home/robot/pi/outputs/timeactionhead_tune_vit_libero_qwenvla_usepretrain_oxeall_125000_tag_5w_step50000
+
+# MODEL_PATH=../outputs/timeactionhead_tune_vit_libero_qwenvla_usepretrain_oxeall_tag_5w_step50000/raw
+
+MODEL_PATH=../outputs/timeactionhead_tune_vit_libero_qwenvla_usepretrain_oxeall_190000_tag_5w_step50000
 
 DEFAULT_PORT=8000
 # 检查是否提供了参数

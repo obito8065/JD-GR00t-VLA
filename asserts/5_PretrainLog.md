@@ -25,7 +25,64 @@
   - exp-4 使用dino features,不训练ViT: bash ft_5_qwen_dino_libero.sh >> ../outputs/Qwen_ft_on_libero_no_tune_visual_random_dit_dino_5w_bs8/trainlog.log 2>&1 &
 ```
 
+
+# 2025-09-24
+服务器评测指令: 
+(1) `bash eval_6_qwenvla_on_libero.sh 8000 0 ../outputs/timeactionhead_tune_vit_libero_qwenvla_usepretrain_oxeall_190000_tag_5w_object/checkpoint-30000`
+(2) `bash start_object.sh 8000 0`, 注意此时`--args.seed 0` (模型评估和Libero-env都设置了 `set_seed_everywhere(seed)` ) 
+`python libero_env.py --args.task-suite-name libero_object --args.port $PORT --args.seed 0`
+
+## 评测 libero_object 性能:
+`python libero_env.py --args.task-suite-name libero_object --args.port $PORT --args.seed 1`
+`bash eval_6_qwenvla_on_libero.sh 8000 0 ../outputs/timeactionhead_tune_vit_libero_qwenvla_usepretrain_oxeall_190000_tag_5w_object/checkpoint-30000`
+seed=0 checkpoint-30000 0.948 | checkpoint-35000 0.974 | **checkpoint-40000 0.992** | checkpoint-45000 0.984 | checkpoint-50000 0.982
+seed=1 checkpoint-30000 0.954 | checkpoint-35000 0.984 | **checkpoint-40000 0.99** | checkpoint-45000 0.982 | checkpoint-50000 0.984
+seed=2 checkpoint-30000 0.954 | checkpoint-35000 0.978 | checkpoint-40000 0.984 | checkpoint-45000 0.988 | checkpoint-50000 0.984
+seed=3 checkpoint-30000 0.954 | checkpoint-35000 0.974 | checkpoint-40000 0.99 | checkpoint-45000 0.984 | checkpoint-50000 0.986
+## 评测 libero_goal 性能
+服务器评测指令: `bash eval_6_qwenvla_on_libero.sh 8000 0 ../outputs/timeactionhead_tune_vit_libero_qwenvla_usepretrain_oxeall_190000_tag_5w_goal/checkpoint-30000`
+seed=0 checkpoint-30000 0.95 | checkpoint-35000 0.952 | checkpoint-40000 0.954 | **checkpoint-45000 0.958** | checkpoint-50000 0.954
+seed=1 
+本地测试: `python libero_env.py --args.task-suite-name libero_goal --args.port 8000 --args.seed 0`
+性能: seed=0和seed=1都是 0.96, seed=2: 0.958
+
+## 评测 libero_spatial 性能
+`bash eval_6_qwenvla_on_libero.sh 8000 0 ../outputs/timeactionhead_tune_vit_libero_qwenvla_usepretrain_oxeall_190000_tag_5w_spatial/checkpoint-30000`
+env: `python libero_env.py --args.task-suite-name libero_spatial --args.port $PORT --args.seed 0`
+第1次: seed=0 checkpoint-30000 0.918 | **checkpoint-35000 0.94** | checkpoint-40000 0.928 | checkpoint-45000 0.932 | checkpoint-50000 0.934 第2次: seed=0 结果同上.
+第3次: seed=1 checkpoint-30000 0.922 | checkpoint-35000 0.91 | checkpoint-40000 0.94 | checkpoint-45000 0.936 | checkpoint-50000 0.936
+第4次: seed=2 checkpoint-30000 0.94 | checkpoint-35000 0.94 | checkpoint-40000 0.932 | checkpoint-45000 0.926 | checkpoint-50000 0.924
+avg:                          0.927                    0.93                    0.933                    0.931                    0.931
+
+## 评测 libero_10 性能
+`bash eval_6_qwenvla_on_libero.sh 8004 4 ../outputs/timeactionhead_tune_vit_libero_qwenvla_usepretrain_oxeall_190000_tag_5w/checkpoint-50000`
+env: `python libero_env.py --args.task-suite-name libero_10 --args.port 8006 --args.seed 0`
+seed=0 checkpoint-30000 0.888 | checkpoint-35000 0.932 | checkpoint-40000 0.906 | checkpoint-45000 0.914 | checkpoint-50000 0.918
+seed=1 checkpoint-30000 0.916 | checkpoint-35000 0.9 | checkpoint-40000 0.914 | checkpoint-45000 0.922 | checkpoint-50000 0.922
+seed=2 checkpoint-30000 0.908 | checkpoint-35000 0.932 | checkpoint-40000 0.906 | checkpoint-45000 0.92 | checkpoint-50000 0.91
+seed=3 
+
 ```shell 
+2025-09-23
+训练libero-机器: 234, 239, 22 
+# 116.196.106.22
+# 116.198.45.239
+# 116.198.44.234
+
+# --model_path ../outputs/timeactionhead_tune_vit_libero_qwenvla_usepretrain_oxeall_tag_5w_step50000/raw --embodiment-tag new_embodiment
+# 模型性能: 0.932 --args.seed 1 
+# --model_path /home/robot/pi/outputs/timeactionhead_tune_vit_libero_qwenvla_usepretrain_oxeall_125000_tag_5w_step50000 --embodiment-tag new_embodiment
+# 模型性能: 0.862 --args.seed 1 
+# --model_path ../outputs/timeactionhead_tune_vit_libero_qwenvla_usepretrain_oxeall_190000_tag_5w_step50000 --embodiment-tag new_embodiment
+# 模型性能: 0.91 --args.seed 1 ， 0.922 --args.seed 0 ，0.918 --args.seed 2, 0.928 --args.seed 3, 0.924 seed 0 第2次测试还是 0.924 第3次测试0.91
+
+2025-09-08 
+# --model_path ../outputs/timeactionhead_tune_vit_libero_qwenvla_usepretrain_oxeall_tag_5w_step45000 --embodiment-tag new_embodiment
+# 模型性能: 0.904 0.902 0.906
+# --model_path ../outputs/timeactionhead_tune_vit_libero_qwenvla_usepretrain_oxeall_tag_5w_step50000 --embodiment-tag new_embodiment
+# 模型性能: 0.916 0.918 0.91 # 模型训练参数: --num-gpus 7 --batch-size 10
+# 推理的chunk_size=8: 0.91
+
 2025-09-04: @note: Latent Alignment代码被修改了,还未搭建完成
 2025-09-04: 预训练效果差,先解决预训练的问题
 

@@ -18,7 +18,7 @@ else
     export CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7
     NUM_GPUS=8
     # GPU: 87046MiB/97871MiB, 754/16382 [24:10<7:15:08,  1.67s/it]
-    BATCH_SIZE=64
+    BATCH_SIZE=32 # 64
     WORKERS=8
 fi
 SAVE_STEPS=5000 # 20000
@@ -53,7 +53,9 @@ dataset_list=(
     $DATASET_DIR/viola_lerobot
 )
 
-OUTPUT_DIR=../outputs/pretrain_qwen_oxe_all_v1.4_freeze_vlm_timeactionhead
+# OUTPUT_DIR=../outputs/pretrain_qwen_oxe_all_v1.4_freeze_vlm_timeactionhead
+OUTPUT_DIR=../outputs/pretrain_qwen_oxe_all_v1.5_tune_vit_timeactionhead
+
 if [ ! -d "$OUTPUT_DIR" ]; then
   mkdir -p "$OUTPUT_DIR"
 fi
@@ -85,5 +87,12 @@ python scripts/gr00t_finetune.py \
 --backbone_model_name_or_path ../Qwen2.5-VL-3B-Instruct \
 --pretrain \
 --no-tune-llm \
---no-tune-visual \
---use-time-aware-action-head
+--tune-visual \
+--use-time-aware-action-head # \
+# --resume
+
+# watch -n 1 "lsof -p 1307364 | wc -l"
+# 查看进程打开的FD数量.
+# ulimit -n
+# ls -l /proc/2159120/fd
+# cat /proc/2151640/limits

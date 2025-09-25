@@ -171,8 +171,8 @@ class FlowmatchingActionHead(nn.Module):
         config: FlowmatchingActionHeadConfig,
     ):
         super().__init__()
-        self.hidden_size = config.hidden_size
-        self.input_embedding_dim = config.input_embedding_dim
+        self.hidden_size = config.hidden_size                 # 1024
+        self.input_embedding_dim = config.input_embedding_dim # 1536
 
         use_time_aware_action_head = getattr(config, 'use_time_aware_action_head', False)
         self.use_time_aware_action_head = use_time_aware_action_head
@@ -182,23 +182,23 @@ class FlowmatchingActionHead(nn.Module):
             config.diffusion_model_cfg = time_aware_action_head_config
             self.model = TimeAwareActionHead(config=time_aware_action_head_config)
             self.input_embedding_dim = time_aware_action_head_config.action_dim
-            config.input_embedding_dim = time_aware_action_head_config.action_dim
+            config.input_embedding_dim = time_aware_action_head_config.action_dim # 1536
         else:
             self.model = DiT(**config.diffusion_model_cfg)
-        self.action_dim = config.action_dim
-        self.action_horizon = config.action_horizon
-        self.num_inference_timesteps = config.num_inference_timesteps
+        self.action_dim = config.action_dim # 32
+        self.action_horizon = config.action_horizon # 16
+        self.num_inference_timesteps = config.num_inference_timesteps # 4
 
         self.state_encoder = CategorySpecificMLP(
-            num_categories=config.max_num_embodiments,
-            input_dim=config.max_state_dim,
-            hidden_dim=self.hidden_size,
-            output_dim=self.input_embedding_dim,
+            num_categories=config.max_num_embodiments, # 32
+            input_dim=config.max_state_dim,            # 64
+            hidden_dim=self.hidden_size,               # 1024
+            output_dim=self.input_embedding_dim,       # 1536
         )
         self.action_encoder = MultiEmbodimentActionEncoder(
-            action_dim=config.action_dim,
-            hidden_size=self.input_embedding_dim,
-            num_embodiments=config.max_num_embodiments,
+            action_dim=config.action_dim, # 32
+            hidden_size=self.input_embedding_dim, # 1536
+            num_embodiments=config.max_num_embodiments, # 32
         )
         self.action_decoder = CategorySpecificMLP(
             num_categories=config.max_num_embodiments,
