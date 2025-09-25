@@ -1,3 +1,6 @@
+import torch.multiprocessing as mp
+mp.set_sharing_strategy('file_system')  # 切换到文件系统共享，基于临时文件而非FD
+# 规避 [rank7]: OSError: [Errno 24] Too many open files: '/tmp/tmp7olgnlrk/__pycache__' 错误
 import os
 import subprocess
 import sys

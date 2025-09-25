@@ -113,7 +113,6 @@ def main(args: ArgsConfig):
             host="0.0.0.0",
             port=args.port,
             metadata=policy_metadata,
-            chunk_size=16, # 修改chunk size
         )
         server.serve_forever()
 
