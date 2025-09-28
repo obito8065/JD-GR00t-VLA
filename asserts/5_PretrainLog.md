@@ -26,7 +26,7 @@
 ```
 
 
-# 2025-09-24
+# 2025-09-24,25,26
 服务器评测指令: 
 (1) `bash eval_6_qwenvla_on_libero.sh 8000 0 ../outputs/timeactionhead_tune_vit_libero_qwenvla_usepretrain_oxeall_190000_tag_5w_object/checkpoint-30000`
 (2) `bash start_object.sh 8000 0`, 注意此时`--args.seed 0` (模型评估和Libero-env都设置了 `set_seed_everywhere(seed)` ) 
@@ -39,10 +39,14 @@ seed=0 checkpoint-30000 0.948 | checkpoint-35000 0.974 | **checkpoint-40000 0.99
 seed=1 checkpoint-30000 0.954 | checkpoint-35000 0.984 | **checkpoint-40000 0.99** | checkpoint-45000 0.982 | checkpoint-50000 0.984
 seed=2 checkpoint-30000 0.954 | checkpoint-35000 0.978 | checkpoint-40000 0.984 | checkpoint-45000 0.988 | checkpoint-50000 0.984
 seed=3 checkpoint-30000 0.954 | checkpoint-35000 0.974 | checkpoint-40000 0.99 | checkpoint-45000 0.984 | checkpoint-50000 0.986
+
 ## 评测 libero_goal 性能
 服务器评测指令: `bash eval_6_qwenvla_on_libero.sh 8000 0 ../outputs/timeactionhead_tune_vit_libero_qwenvla_usepretrain_oxeall_190000_tag_5w_goal/checkpoint-30000`
 seed=0 checkpoint-30000 0.95 | checkpoint-35000 0.952 | checkpoint-40000 0.954 | **checkpoint-45000 0.958** | checkpoint-50000 0.954
-seed=1 
+seed=1 checkpoint-30000 0.946 | checkpoint-35000 0.944 | checkpoint-40000 0.968 | **checkpoint-45000 0.964** | checkpoint-50000 0.962
+seed=2 checkpoint-30000 0.942 | checkpoint-35000 0.968 | checkpoint-40000 0.972 | checkpoint-45000 0.96 | checkpoint-50000 0.966
+avg:   checkpoint-30000  | checkpoint-35000  | checkpoint-40000 0.965 | checkpoint-45000 0.961 | checkpoint-50000 0.961
+
 本地测试: `python libero_env.py --args.task-suite-name libero_goal --args.port 8000 --args.seed 0`
 性能: seed=0和seed=1都是 0.96, seed=2: 0.958
 
@@ -60,7 +64,7 @@ env: `python libero_env.py --args.task-suite-name libero_10 --args.port 8006 --a
 seed=0 checkpoint-30000 0.888 | checkpoint-35000 0.932 | checkpoint-40000 0.906 | checkpoint-45000 0.914 | checkpoint-50000 0.918
 seed=1 checkpoint-30000 0.916 | checkpoint-35000 0.9 | checkpoint-40000 0.914 | checkpoint-45000 0.922 | checkpoint-50000 0.922
 seed=2 checkpoint-30000 0.908 | checkpoint-35000 0.932 | checkpoint-40000 0.906 | checkpoint-45000 0.92 | checkpoint-50000 0.91
-seed=3 
+seed=3 checkpoint-30000 0.872 | checkpoint-35000 0.92 | checkpoint-40000 0.92 | checkpoint-45000 0.922 | checkpoint-50000 0.932
 
 ```shell 
 2025-09-23
