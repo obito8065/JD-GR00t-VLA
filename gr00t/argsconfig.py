@@ -14,7 +14,7 @@ class ArgsConfig:
     output_dir: str = "/tmp/gr00t"
     """Directory to save model checkpoints."""
 
-    data_config: List[Literal[tuple(DATA_CONFIG_MAP.keys())]] = "fourier_gr1_arms_only"
+    data_config: List[Literal[tuple(DATA_CONFIG_MAP.keys())]] = "fourier_gr1_arms_waist"
     """Data configuration name from DATA_CONFIG_MAP, we assume all datasets have the same data config"""
 
     # Training parameters

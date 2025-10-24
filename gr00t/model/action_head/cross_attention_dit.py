@@ -38,7 +38,7 @@ class TimestepEncoder(nn.Module):
         dtype = next(self.parameters()).dtype
         timesteps_proj = self.time_proj(timesteps).to(dtype) # [bs] -> [bs, channel]
         timesteps_emb = self.timestep_embedder(timesteps_proj)  # (N, D)
-        return timesteps_emb
+        return timesteps_emb # [bs, 1536]
 
 
 class AdaLayerNorm(nn.Module):
@@ -279,6 +279,8 @@ class DiT(ModelMixin, ConfigMixin):
         # Process through transformer blocks
         for idx, block in enumerate(self.transformer_blocks):
             if idx % 2 == 1 and self.interleave_self_attention:
+                # self-attention block
+                # input: hidden_states.shape: (B, T_seq, D_emb)(4, 17, 1536)  +  temp.shape: (B, D_emb) (4, 1536)
                 hidden_states = block(
                     hidden_states,
                     attention_mask=None,
@@ -287,6 +289,8 @@ class DiT(ModelMixin, ConfigMixin):
                     temb=temb,
                 )
             else:
+                # cross-attention block
+                # input: hidden_states.shape: (B, T_seq, D_emb)(4, 17, 1536)  + encoder_hidden_states.shape: (B, L_vl, D_emb)(4, 257, 1536)  +  temp.shape: (B, D_emb) (4, 1536)
                 hidden_states = block(
                     hidden_states,
                     attention_mask=None,

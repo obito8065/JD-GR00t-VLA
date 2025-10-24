@@ -29,7 +29,7 @@ import json
 from collections import defaultdict
 from pathlib import Path
 from typing import Sequence
-
+import torch
 import numpy as np
 import pandas as pd
 from pydantic import BaseModel, Field, ValidationError
@@ -558,6 +558,19 @@ class LeRobotSingleDataset(Dataset):
         trajectory_id, base_index = self.all_steps[index]
         data_item = self.transforms(self.get_step_data(trajectory_id, base_index))
 
+        # --- DEBUG: 打印微调时 state 输入的类型 ---
+        
+        # print("\n--- [TRAINING DEBUG] Inspecting a sample's state dtype AFTER transforms ---")
+        # for key, value in data_item.items():
+        #     if "action" in key:
+        #         value_type = type(value)
+        #         dtype = getattr(value, 'dtype', 'N/A')
+        #         print(f"    [DEBUG] Key: '{key}', Actual Type: {value_type}, Dtype: {dtype}")
+        # print("--- [TRAINING DEBUG] This message will only be shown once. ---\n")
+            
+        # --- END DEBUG ---
+
+
         if self.enable_latent_embedding:
             image_inputs = data_item['eagle_content']['image_inputs']
             data_item['eagle_content']['future_image_inputs'] = image_inputs[1:]
@@ -621,6 +634,17 @@ class LeRobotSingleDataset(Dataset):
         #             future_image     # future image: timestep + 16
         #         ], axis=0)
 
+        # # --- DEBUG: Check for NaN values in the loaded raw data ---
+        # for key, value in data.items():
+        #     # We only check numpy arrays, as they contain the numerical data (state, action, etc.)
+        #     if isinstance(value, np.ndarray):
+        #         if np.isnan(value).any():
+        #             print(
+        #                 f"\n/!\\ [DATA DEBUG] NaN DETECTED in raw data! "
+        #                 f"Key: '{key}', Trajectory ID: {trajectory_id}, Base Index: {base_index}\n"
+        #             )
+        # # --- END DEBUG ---
+
 
 
         return data
@@ -679,10 +703,25 @@ class LeRobotSingleDataset(Dataset):
             max_length (int): The maximum length of the data.
             padding_strategy (str): The padding strategy, either "first" or "last".
         """
+        
+
         # Get the padding indices
         front_padding_indices = step_indices < 0
         end_padding_indices = step_indices >= max_length
         padding_positions = np.logical_or(front_padding_indices, end_padding_indices)
+
+        # --- DEBUG START ---
+        if np.any(step_indices[~padding_positions] >= array.shape[0]):
+            print("--- DEBUG: POTENTIAL INDEXERROR ---")
+            print(f"array.shape: {array.shape}")
+            print(f"max_length: {max_length}")
+            print(f"step_indices: {step_indices}")
+            print(f"padding_positions: {padding_positions}")
+            print(f"indices_to_access: {step_indices[~padding_positions]}")
+            print(f"max index to access: {np.max(step_indices[~padding_positions])}")
+            import ipdb; ipdb.set_trace()
+        # --- DEBUG END ---
+        
         # Retrieve the data with the non-padding indices
         # If there exists some padding, Given T step_indices, the shape of the retrieved data will be (T', ...) where T' < T
         raw_data = array[step_indices[~padding_positions]]

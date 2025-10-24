@@ -51,7 +51,7 @@ dependencies = [
     "accelerate==1.2.1",
     "peft==0.14.0",
 #    "protobuf==3.20.3",
-    "protobuf==5.29.0",
+#    "protobuf==5.29.0",
     "onnx==1.15.0",
     "tyro",
     "pytest",

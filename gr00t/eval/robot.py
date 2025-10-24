@@ -25,16 +25,16 @@ class RobotInferenceServer(BaseInferenceServer):
     Server with three endpoints for real robot policies
     """
 
-    def __init__(self, model, host: str = "*", port: int = 5555, api_token: str = None):
-        super().__init__(host, port, api_token)
+    def __init__(self, model, host: str = "*", port: int = 5555, api_token: str = None , use_msgpack: bool = False):
+        super().__init__(host, port, api_token, use_msgpack)
         self.register_endpoint("get_action", model.get_action)
         self.register_endpoint(
             "get_modality_config", model.get_modality_config, requires_input=False
         )
 
     @staticmethod
-    def start_server(policy: BasePolicy, port: int, api_token: str = None):
-        server = RobotInferenceServer(policy, port=port, api_token=api_token)
+    def start_server(policy: BasePolicy, port: int, api_token: str = None, use_msgpack: bool = False):
+        server = RobotInferenceServer(policy, port=port, api_token=api_token, use_msgpack=use_msgpack)
         server.run()
 
 

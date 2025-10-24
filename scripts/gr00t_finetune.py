@@ -47,7 +47,7 @@ def load_finetune_dataset(config: ArgsConfig):
         # if config.load_pretrained:
         #     embodiment_tag = EmbodimentTag("oxe_unified")
 
-        data_config_cls = DATA_CONFIG_MAP[config.data_config[0]]
+        data_config_cls = DATA_CONFIG_MAP[config.data_config[0]] # default： egohuman dataset config
         modality_configs = data_config_cls.modality_config()
         transforms = data_config_cls.transform()
         train_dataset = LeRobotSingleDataset(
@@ -206,6 +206,29 @@ def main(config: ArgsConfig):
         print(f"================== VLA Update Action Head ====================")
         model.update_action_head(model.config, dit_num_layers=config.dit_num_layers)
 
+
+
+    # --- Save full architecture to OUTPUT_DIR (always, rank0 only) ---
+    if os.environ.get("RANK", "0") == "0":
+        def walk_module(m, prefix=""):
+            lines = []
+            for name, child in m.named_children():
+                lines.append(f"{prefix}{name}: {child.__class__.__name__}")
+                lines.extend(walk_module(child, prefix + "  "))
+            return lines
+
+        arch_repr = repr(model)  # PyTorch 模块层级字符串
+        tree_str = "\n".join(walk_module(model))
+        dump = f"=== MODEL REPR ===\n{arch_repr}\n\n=== MODULE TREE ===\n{tree_str}\n"
+
+        os.makedirs(config.output_dir, exist_ok=True)
+        out_file = os.path.join(config.output_dir, "model_arch.txt")
+        with open(out_file, "w", encoding="utf-8") as f:
+            f.write(dump)
+        print(f"Saved model architecture to: {out_file}")
+
+
+     
     if config.enable_latent_embedding:
         model.enable_latent_alignment(
             M=256, hidden_dim=1536
@@ -244,11 +267,11 @@ def main(config: ArgsConfig):
         run_name=None,
         remove_unused_columns=False,
         deepspeed="",
-        gradient_checkpointing=False,
+        gradient_checkpointing=True,  # Enable gradient checkpointing to save memory
         bf16=True,
         tf32=True,
         per_device_train_batch_size=config.batch_size,
-        gradient_accumulation_steps=1,
+        gradient_accumulation_steps=4,  # Increase from 1 to 4 to maintain effective batch size
         dataloader_num_workers=config.dataloader_num_workers,
         dataloader_pin_memory=False,
         dataloader_persistent_workers=config.dataloader_num_workers > 0,

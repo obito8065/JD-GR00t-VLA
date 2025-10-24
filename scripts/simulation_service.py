@@ -81,6 +81,7 @@ if __name__ == "__main__":
         server = RobotInferenceServer(policy, port=args.port)
         server.run()
 
+    ####### run client #########
     elif args.client:
         # Create a simulation client
         simulation_client = SimulationInferenceClient(host=args.host, port=args.port)

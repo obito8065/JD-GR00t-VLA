@@ -39,6 +39,10 @@ class EmbodimentTag(Enum):
     """
     Any new embodiment for finetuning.
     """
+    ROBOCASA = "robocasa"
+    """
+    The RoboCasa robot embodiment.
+    """
 
 
 # Embodiment tag string: to projector index in the Action Expert Module
@@ -48,4 +52,6 @@ EMBODIMENT_TAG_MAPPING = {
     EmbodimentTag.AGIBOT_GENIE1.value: 26,
     EmbodimentTag.GR1.value: 24,
     EmbodimentTag.OXE_Unified.value: 1,
+    EmbodimentTag.ROBOCASA.value: 30,
 }
+

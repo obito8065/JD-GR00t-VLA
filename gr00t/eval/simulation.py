@@ -134,6 +134,17 @@ class SimulationInferenceClient(BaseInferenceClient, BasePolicy):
         while completed_episodes < config.n_episodes:
             # Process observations and get actions from the server
             actions = self._get_actions_from_server(obs)
+            
+            # print("\n--- Debugging actions received from server ---")
+            # for key, value in actions.items():
+            #     if isinstance(value, np.ndarray):
+            #         print(f"  Key: '{key}', Type: {type(value)}, Shape: {value.shape}")
+            #     elif isinstance(value, list) and len(value) > 0:
+            #         print(f"  Key: '{key}', Type: list, Length: {len(value)}, Shape of element 0: {getattr(value[0], 'shape', 'N/A')}")
+            #     else:
+            #         print(f"  Key: '{key}', Type: {type(value)}")
+            # print("--------------------------------------------\n")
+            
             # Step the environment
             next_obs, rewards, terminations, truncations, env_infos = self.env.step(actions)
             # Update episode tracking

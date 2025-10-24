@@ -180,26 +180,72 @@ class Gr00tPolicy(BasePolicy):
         Returns:
             Dict[str, Any]: The predicted action.
         """
-        # let the get_action handles both batch and single input
-        is_batch = self._check_state_is_batched(observations)
-        if not is_batch:
-            observations = unsqueeze_dict_values(observations)
+        # Create a copy to avoid mutating input
+        obs_copy = observations.copy()
 
-        # NOTE(YL): ensure keys are all in numpy array
-        for k, v in observations.items():
+        
+        
+        
+
+        # print("------debug info of obs in get_action------")
+        # from PIL import Image
+        # for key, value in obs_copy.items():
+        #     if "annotation" in key:
+        #         print(f"[INFERENCE DEBUG] Annotation received: {value}")    
+        #     if "state" in key:
+        #         print(f"[INFERENCE DEBUG] State received: {key}: {value.shape}, dtype: {value.dtype}")
+        #         print(f"State sample data: {value}")
+        #     if "video" in key:
+        #         # 转为png保存到本地
+        #         video_data = value
+        #         # 如果是 batched input (B, T, H, W, C)，只取第一个样本
+        #         if video_data.ndim == 5:
+        #             video_data = video_data[0]
+
+        #         # 确保数据是 (T, H, W, C)
+        #         if video_data.ndim == 4:
+        #             for i, frame_array in enumerate(video_data):
+        #                 # 假设图像数据是 uint8 类型
+        #                 if frame_array.dtype != np.uint8:
+        #                     frame_array = (frame_array.clip(0, 1) * 255).astype(np.uint8)
+        #                 img = Image.fromarray(frame_array)
+        #                 img.save(f"/vla/users/lijiayi/debug/frame_{i}.png")
+        # print("------end of debug info of obs in get_action------")
+
+        is_batch = self._check_state_is_batched(obs_copy)
+        if not is_batch:
+            obs_copy = unsqueeze_dict_values(obs_copy)
+
+        # Convert to numpy arrays
+        for k, v in obs_copy.items():
             if not isinstance(v, np.ndarray):
-                observations[k] = np.array(v)
+                # 如果值是元组 (通常来自并行环境的文本观测)
+                # 我们需要显式指定 dtype，以避免创建 object 类型的数组
+                if isinstance(v, tuple):
+                    obs_copy[k] = np.array(v, dtype=str)
+                    # print(f"Converted tuple observation for key {k} from tuple to {obs_copy[k].dtype} with dtype str.")
+                   
+                else:
+                    obs_copy[k] = np.array(v)
+        
+        # print
 
         # Apply transforms
-        normalized_input = self.apply_transforms(observations)
+        normalized_input = self.apply_transforms(obs_copy)
 
         normalized_action = self._get_action_from_normalized_input(normalized_input)
         unnormalized_action = self._get_unnormalized_action(normalized_action)
+        
+        # print("\n --- Gr00tPolicy Debug Info ---")
+        # for key , value in unnormalized_action.items():
+        #     print(f"Action: {key}: {value.shape}")
+        # print(" --- End of Debug Info --- \n")
 
         if not is_batch:
             unnormalized_action = squeeze_dict_values(unnormalized_action)
         return unnormalized_action
 
+    # Gr00t policy inference
     def _get_action_from_normalized_input(self, normalized_input: Dict[str, Any]) -> torch.Tensor:
         # Set up autocast context if needed
         with torch.inference_mode(), torch.autocast(device_type="cuda", dtype=COMPUTE_DTYPE):

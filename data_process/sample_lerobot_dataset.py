@@ -729,12 +729,17 @@ def sample_datasets(
             if os.path.exists(folder_info_path):
                 with open(folder_info_path) as f:
                     folder_info = json.load(f)
-                    if "total_videos" in folder_info:
-                        folder_videos = folder_info["total_videos"]
-                        total_videos += folder_videos
-                        print(
-                            f"从{folder}的info.json中读取到视频数量: {folder_videos} (Read video count from {folder}'s info.json: {folder_videos})"
-                        )
+                    try:
+                        if "total_videos" in folder_info:
+                            folder_videos = folder_info["total_videos"]
+                            total_videos += folder_videos
+                            print(
+                                f"从{folder}的info.json中读取到视频数量: {folder_videos} (Read video count from {folder}'s info.json: {folder_videos})"
+                            )
+                        else:
+                            print(f"Error: {folder} 的info.json中没有total_videos字段 (Warning: No total_videos field in {folder}'s info.json)")
+                    except Exception as e:
+                        print(f"Warning: Error reading total_videos from {folder}: {e}")
 
             # Load episodes
             episodes_path = os.path.join(folder, "meta", "episodes.jsonl")
@@ -759,16 +764,49 @@ def sample_datasets(
             # 根据task来收集对应的索引
             for item in episodes:
                 item_task = item["tasks"][0]
-                task_dict_index[item_task]['episode_index'].append(item["episode_index"])
+                # task_dict_index[item_task]['episode_index'].append(item["episode_index"])
+                # 检查 task 是否存在于 task_dict_index 中
+                if item_task in task_dict_index:
+                    task_dict_index[item_task]['episode_index'].append(item["episode_index"])
+                    # print(f"task_dict_index:{task_dict_index}")
+                else:
+                    # 如果不存在，打印警告，而不是让程序崩溃
+                    print(f"Warning: Task '{item_task}' from episodes.jsonl not found in tasks.jsonl. Skipping this episode.")
 
+            # print(f"任务数量: {len(folder_tasks)}, 任务索引收集数量: {len(task_dict_index)} (Number of tasks: {len(folder_tasks)}, Collected task indices: {len(task_dict_index)})")
             assert len(task_dict_index) == len(folder_tasks)
 
             # 根据task_index,对episode进行采样
+                        # 1. 将所有任务下的 episode_index 收集到一个总列表中
+            all_available_indices = []
             for task_item in task_dict_index:
-                sample_episode_index = random.choices(task_dict_index[task_item]['episode_index'], k=5)
-                all_sample_episode_index.extend(sample_episode_index)
+                episode_indices_for_task = task_dict_index[task_item]['episode_index']
+                # 这个 if 判断隐式地跳过了没有 episode 的任务
+                if episode_indices_for_task:
+                    all_available_indices.extend(episode_indices_for_task)
+            
+            # 2. 获取所有独立的、可供采样的 episode 索引
+            unique_available_indices = list(set(all_available_indices))
+            
+            print(f"总共有 {len(unique_available_indices)} 个独立 episodes 可供采样。")
 
-            all_sample_episode_index.sort()
+            current_folder_sample_indices = []
+            if not unique_available_indices:
+                print("Warning: 没有可供采样的 episodes，采样结果为空。")
+            elif len(unique_available_indices) >= sample_num:
+                # 3a. 如果独立 episode 数量足够，进行无放回采样，保证唯一性
+                print(f"独立 episodes 充足，进行无放回采样以获取 {sample_num} 个唯一数据。")
+                current_folder_sample_indices = random.sample(unique_available_indices, k=sample_num)
+            else:
+                # 3b. 如果独立 episode 数量不足，进行有放回采样，以凑够数量
+                print(f"Warning: 独立 episodes 数量 ({len(unique_available_indices)}) 不足 {sample_num}。")
+                print(f"将进行有放回采样以确保收集到 {sample_num} 个数据（可能包含重复）。")
+                current_folder_sample_indices = random.choices(unique_available_indices, k=sample_num)
+            
+            # --- 采样逻辑修改结束 ---
+
+            current_folder_sample_indices.sort()
+            
 
             # Load episode stats
             episodes_stats_path = os.path.join(folder, "meta", "episodes_stats.jsonl")
@@ -782,13 +820,31 @@ def sample_datasets(
                 if "episode_index" in stat:
                     stats_map[stat["episode_index"]] = stat
 
-            # 开始采样
-            sample_episodes = [episodes[i] for i in all_sample_episode_index]
-            sample_episodes_stats = [episodes_stats[i] for i in all_sample_episode_index]
-            sample_stats_map = {i: stats_map[i] for i in all_sample_episode_index if i in stats_map}
+            # # 开始采样
+            # sample_episodes = [episodes[i] for i in all_sample_episode_index]
+            # sample_episodes_stats = [episodes_stats[i] for i in all_sample_episode_index]
+            # sample_stats_map = {i: stats_map[i] for i in all_sample_episode_index if i in stats_map}
+            # episodes = sample_episodes
+            # episodes_stats = sample_episodes_stats
+            # stats_map = sample_stats_map
+
+            # 1. 创建 episode_index -> episode 对象的映射
+            episode_map = {ep['episode_index']: ep for ep in episodes}
+
+            # 2. 使用映射安全地获取采样后的 episode 列表
+            sample_episodes = [episode_map[i] for i in current_folder_sample_indices if i in episode_map]
+
+            # 3. 使用 stats_map 安全地获取采样后的 stats 列表
+            sample_episodes_stats = [stats_map[i] for i in current_folder_sample_indices if i in stats_map]
+            # --- 修复结束 ---
+
+            # 现在将采样后的数据赋值给episodes和episodes_stats以供后续处理
             episodes = sample_episodes
+            print(f"采样后 {folder} 中的 episode 数量: {len(episodes)} (Number of episodes in {folder} after sampling: {len(episodes)})")
+            if episodes is None:
+                print(f"Warning: No sampled episodes found in {folder}, break")
+                break
             episodes_stats = sample_episodes_stats
-            stats_map = sample_stats_map
 
             # 创建此文件夹的任务映射
             folder_task_mapping[folder] = {}
@@ -852,7 +908,11 @@ def sample_datasets(
 
     # Save combined episodes and stats
     save_jsonl(all_episodes, os.path.join(output_folder, "meta", "episodes.jsonl"))
+    print(f"采样后episodes: (Sampled episodes: {len(all_episodes)})")
+    
     save_jsonl(all_episodes_stats, os.path.join(output_folder, "meta", "episodes_stats.jsonl"))
+    print(f"采样后episodes_stats: (Sampled episodes_stats: {len(all_episodes_stats)})")
+    print(f"episode_stats: {all_episodes_stats}")
     save_jsonl(all_tasks, os.path.join(output_folder, "meta", "tasks.jsonl"))
 
     # Merge and save stats
@@ -1013,9 +1073,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Merge datasets from multiple sources.")
 
     # Add arguments
-    parser.add_argument("--sources", default="/vla/users/zhaolin/datasets/libero/lerobot_libero/libero_10_no_noops", required=False, help="List of source folder paths")
-    parser.add_argument("--output", default="/vla/users/zhaolin/datasets/libero/sample_lerobot_libero/libero_10_no_noops_sample" ,required=False, help="Output folder path")
-    parser.add_argument("--sample_num", default=5, type=int, required=False, help="Sample ratio")
+    parser.add_argument("--sources", default="/vla/users/lijiayi/robocasa_datasets/gr1_unified.PosttrainPnPNovelFromTrayToTieredshelfSplitA_GR1ArmsAndWaistFourierHands_1000", required=False, help="List of source folder paths")
+    parser.add_argument("--output", default="/vla/users/lijiayi/robocasa_datasets_sample/gr1_unified.PosttrainPnPNovelFromTrayToTieredshelfSplitA_GR1ArmsAndWaistFourierHands_sample_30" ,required=False, help="Output folder path")
+    parser.add_argument("--sample_num", default=30, type=int, required=False, help="Sample ratio")
     parser.add_argument("--fps", type=int, default=20, help="Your datasets FPS (default: 20)")
 
     # Parse arguments

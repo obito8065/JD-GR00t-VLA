@@ -9,12 +9,13 @@ export DEFAULT_EAGLE_PATH=../Qwen2.5-VL-3B-Instruct
 dataset_list=(
     "/vla/users/zhaolin/datasets/libero/sample_lerobot_libero/libero_10_no_noops_sample/"
 )
+
 data_config=(
   "libero_image_wrist"
 )
 NUM_GPUS=8
 BATCH_SIZE=8
-MAX_STEPS=50000
+MAX_STEPS=8000
 
 
 OUTPUT_DIR=../outputs/qwenvla_tune_vit_nopretrain_on_sample_libero_long
@@ -39,7 +40,7 @@ python scripts/gr00t_finetune.py \
 --base_model_path $MODELPATH \
 --report_to tensorboard \
 --action_horizon 16 \
---save_steps 5000 \
+--save_steps 500 \
 --no-instr-use-episode-index \
 --data-config "${data_config[@]}" \
 --select_layer 12 \
@@ -48,4 +49,5 @@ python scripts/gr00t_finetune.py \
 --tune_visual \
 --use-time-aware-action-head \
 --no-load_pretrained \
---update_backbone --update_action_head
+--update_backbone \
+--update_action_head

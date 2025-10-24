@@ -15,6 +15,15 @@
 
 from dataclasses import dataclass
 from typing import Literal
+import os 
+import sys
+# Add current directory to Python path
+SOURCE_PATH = os.getcwd()
+if SOURCE_PATH not in sys.path:
+    sys.path.insert(0, SOURCE_PATH)
+
+# Also add to PYTHONPATH environment variable
+os.environ['PYTHONPATH'] = f"{SOURCE_PATH}:{os.environ.get('PYTHONPATH', '')}"
 
 import numpy as np
 import tyro
@@ -65,6 +74,8 @@ class ArgsConfig:
 
 
 def main(args: ArgsConfig):
+    
+    ####### run server  ########
     if args.server:
         # Create a policy
         # The `Gr00tPolicy` class is being used to create a policy object that encapsulates
@@ -91,7 +102,7 @@ def main(args: ArgsConfig):
         )
 
         # Start the server
-        server = RobotInferenceServer(policy, port=args.port, api_token=args.api_token)
+        server = RobotInferenceServer(policy, port=args.port, api_token=args.api_token, use_msgpack=True)
         server.run()
 
     elif args.client:
@@ -145,3 +156,12 @@ def main(args: ArgsConfig):
 if __name__ == "__main__":
     config = tyro.cli(ArgsConfig)
     main(config)
+
+"""
+
+python3 scripts/inference_service.py --server \
+    --model_path /vla/users/lijiayi/code/GR00T_QwenVLA/gr00t/checkpoint/GR00T-N1.5-3B \
+    --data_config fourier_gr1_arms_waist \
+
+
+"""

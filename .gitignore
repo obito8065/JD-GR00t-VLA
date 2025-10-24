@@ -9,8 +9,16 @@ wandb/
 
 *.mp4
 
+# Checkpoints and
 outputs
 outputs/
+outputs_libero_zl/
+outputs_qwen/
+outputs_robocasa/
+outputs_robocasa_zl/
+gr00t/checkpoint/
+
+
 
 # Distribution / packaging
 .Python
