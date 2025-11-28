@@ -13,6 +13,15 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import sys
+import os
+
+# # 将上级目录 (即项目根目录 /vla/users/lijiayi/code/GR00T_QwenVLA/) 
+# # 添加到 Python 搜索路径的最前面
+# project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+# sys.path.insert(0, project_root)
+
+
 import argparse
 
 import numpy as np
@@ -68,6 +77,7 @@ if __name__ == "__main__":
     parser.add_argument("--server", action="store_true", help="Run the server.")
     # client mode
     parser.add_argument("--client", action="store_true", help="Run the client")
+
     args = parser.parse_args()
 
     if args.server:
@@ -75,6 +85,7 @@ if __name__ == "__main__":
         policy = Gr00tPolicy(
             model_path=args.model_path,
             embodiment_tag=args.embodiment_tag,
+            use_eepose=args.use_eepose,
         )
 
         # Start the server

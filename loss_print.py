@@ -66,20 +66,22 @@ def plot_loss_comparison(pretrain_data, nopretrain_data):
     plt.grid(True)
     
     # 保存图表到本地
-    plt.savefig('/vla/users/lijiayi/code/GR00T_QwenVLA/outputs_robocasa_zl/loss_comparison_1.3.png', dpi=300, bbox_inches='tight')
+    plt.savefig('/vla/users/lijiayi/code/GR00T_QwenVLA/outputs_pretrain/n1.5_pretrain_egohuman_fourier_v0.0.png', dpi=300, bbox_inches='tight')
     
     # 显示图表
     plt.show()
 
 if __name__ == '__main__':
     # 指定包含完整训练历史的JSON文件路径
-    nopretrain_file = '/vla/users/lijiayi/code/GR00T_QwenVLA/outputs_robocasa_zl/qwenvla_tune_vit_nopretrain_on_robocasa-v1.3/trainer_state.json'
-    pretrain_file = '/vla/users/lijiayi/code/GR00T_QwenVLA/outputs_robocasa_zl/qwenvla_tune_vit_usepretrain_on_robocasa-v1.3/trainer_state.json'
+    nopretrain_file = '/vla/users/lijiayi/code/GR00T_QwenVLA/outputs_robocasa-perceiver/mutitask1/n1.5_nopretrain_finetune_on_robocasa_tunevl_v1.0/trainer_state.json'
+    # pretrain_file = '/vla/users/lijiayi/code/GR00T_QwenVLA/outputs_pretrain/n1.5_pretrain_egohuman_fourier_v0.0/trainer_state.json'
+    pretrain_file = "/vla/users/lijiayi/code/GR00T_QwenVLA/outputs_robocasa/mutitask1/n1.5_fourier_pretrain_finetune_on_robocasa_tunevl_fewshot_v3.0/trainer_state.json"
     
     # 从真实的JSON文件中加载数据
-    nopretrain_data = load_data_from_json(nopretrain_file)
-    pretrain_data = load_data_from_json(pretrain_file)
-    
+    if pretrain_file is not None:
+        pretrain_data = load_data_from_json(pretrain_file)  
+    if nopretrain_file is not None:
+        nopretrain_data = load_data_from_json(nopretrain_file)
     # 绘制图表
     if (pretrain_data[0] and pretrain_data[1]) or \
        (nopretrain_data[0] and nopretrain_data[1]):

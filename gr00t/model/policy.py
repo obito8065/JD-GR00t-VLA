@@ -17,6 +17,7 @@ import json
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any, Dict, Optional, Union
+from dataclasses import dataclass, field
 
 import numpy as np
 import torch
@@ -28,6 +29,7 @@ from gr00t.data.embodiment_tags import EmbodimentTag
 from gr00t.data.schema import DatasetMetadata
 from gr00t.data.transform.base import ComposedModalityTransform
 from gr00t.model.gr00t_n1 import GR00T_N1_5
+from gr00t.eval.gr1_pos_transform import BodyRetargeter, GR1RetargetConfig
 
 COMPUTE_DTYPE = torch.bfloat16
 
@@ -76,6 +78,7 @@ class Gr00tPolicy(BasePolicy):
         backbone_model_name_or_path=None,
         use_dino=False,
         use_time_aware_action_head=False,
+        use_eepose=False,
     ):
         """
         Initialize the Gr00tPolicy.
@@ -133,6 +136,16 @@ class Gr00tPolicy(BasePolicy):
                 self.model.action_head.num_inference_timesteps = denoising_steps
                 print(f"Set action denoising steps to {denoising_steps}")
 
+        self.use_eepose = use_eepose
+        if self.use_eepose:
+            gr1_config = GR1RetargetConfig()
+            
+            # 然后，通过这个实例来访问属性
+            self.body_retargeter = BodyRetargeter(
+                urdf_path=Path(gr1_config.urdf_path), 
+                camera_intrinsics=gr1_config.camera_intrinsics
+            )
+            print("Enabled EEPose processing in Gr00tPolicy.")
     def apply_transforms(self, obs: Dict[str, Any]) -> Dict[str, Any]:
         """
         Apply transforms to the observation.
@@ -182,39 +195,40 @@ class Gr00tPolicy(BasePolicy):
         """
         # Create a copy to avoid mutating input
         obs_copy = observations.copy()
+        left_arm_state = None
+        right_arm_state = None
+        full_44dof_vector = None
 
-        
-        
-        
+        """
+        --- Debugging 'obs' for arm_qpos ---
+        Key: 'annotation.human.coarse_action', Type: <class 'list'>
+        Key: 'state.left_arm', Type: <class 'numpy.ndarray'>, Shape: (5, 1, 7), Dtype: float64
+        Key: 'state.left_hand', Type: <class 'numpy.ndarray'>, Shape: (5, 1, 6), Dtype: float64
+        Key: 'state.right_arm', Type: <class 'numpy.ndarray'>, Shape: (5, 1, 7), Dtype: float64
+        Key: 'state.right_hand', Type: <class 'numpy.ndarray'>, Shape: (5, 1, 6), Dtype: float64
+        Key: 'state.waist', Type: <class 'numpy.ndarray'>, Shape: (5, 1, 3), Dtype: float64
+        Key: 'video.ego_view_pad_res256_freq20', Type: <class 'numpy.ndarray'>, Shape: (5, 1, 256, 256, 3), Dtype: uint8
+        Key: 'video.ego_view', Type: <class 'numpy.ndarray'>, Shape: (5, 1, 256, 256, 3), Dtype: uint8
+        ------------------------------------------------
 
-        # print("------debug info of obs in get_action------")
-        # from PIL import Image
-        # for key, value in obs_copy.items():
-        #     if "annotation" in key:
-        #         print(f"[INFERENCE DEBUG] Annotation received: {value}")    
-        #     if "state" in key:
-        #         print(f"[INFERENCE DEBUG] State received: {key}: {value.shape}, dtype: {value.dtype}")
-        #         print(f"State sample data: {value}")
-        #     if "video" in key:
-        #         # 转为png保存到本地
-        #         video_data = value
-        #         # 如果是 batched input (B, T, H, W, C)，只取第一个样本
-        #         if video_data.ndim == 5:
-        #             video_data = video_data[0]
+        --- Debugging 'obs' for eepose ---
+        Key: 'annotation.human.coarse_action', Type: <class 'list'>
+        Key: 'state.left_arm', Type: <class 'numpy.ndarray'>, Shape: (5, 1, 6), Dtype: float64
+        Key: 'state.left_hand', Type: <class 'numpy.ndarray'>, Shape: (5, 1, 6), Dtype: float64
+        Key: 'state.right_arm', Type: <class 'numpy.ndarray'>, Shape: (5, 1, 6), Dtype: float64
+        Key: 'state.right_hand', Type: <class 'numpy.ndarray'>, Shape: (5, 1, 6), Dtype: float64
+        Key: 'state.waist', Type: <class 'numpy.ndarray'>, Shape: (5, 1, 3), Dtype: float64
+        Key: 'video.ego_view_pad_res256_freq20', Type: <class 'numpy.ndarray'>, Shape: (5, 1, 256, 256, 3), Dtype: uint8
+        Key: 'video.ego_view', Type: <class 'numpy.ndarray'>, Shape: (5, 1, 256, 256, 3), Dtype: uint8
+        ------------------------------------------------
+        
+        """
 
-        #         # 确保数据是 (T, H, W, C)
-        #         if video_data.ndim == 4:
-        #             for i, frame_array in enumerate(video_data):
-        #                 # 假设图像数据是 uint8 类型
-        #                 if frame_array.dtype != np.uint8:
-        #                     frame_array = (frame_array.clip(0, 1) * 255).astype(np.uint8)
-        #                 img = Image.fromarray(frame_array)
-        #                 img.save(f"/vla/users/lijiayi/debug/frame_{i}.png")
-        # print("------end of debug info of obs in get_action------")
 
         is_batch = self._check_state_is_batched(obs_copy)
         if not is_batch:
             obs_copy = unsqueeze_dict_values(obs_copy)
+
 
         # Convert to numpy arrays
         for k, v in obs_copy.items():
@@ -228,7 +242,22 @@ class Gr00tPolicy(BasePolicy):
                 else:
                     obs_copy[k] = np.array(v)
         
-        # print
+        if self.use_eepose:
+            # 1. 使用 BodyRetargeter 将 EEpose 转换为标准状态表示
+            full_44dof_vector = self._build_full_44dof_vector(obs_copy)
+            (left_hand_positions, left_hand_axisangles), (right_hand_positions, right_hand_axisangles), (left_qpos_states, right_qpos_states) = self.body_retargeter.process_frame_kinematics_axisangle(full_44dof_vector)
+            print(f"Left hand positions shape: {left_hand_positions.shape}, axis-angles shape: {left_hand_axisangles.shape}")
+            # 2. 将转换后的状态添加回 obs_copy
+            left_arm_state = obs_copy.get("state.left_arm", None)
+            right_arm_state = obs_copy.get("state.right_arm", None)
+            # 拼接两个 (bs, 3) 的数组，得到一个 (bs, 6) 的二维数组
+            left_eepose_2d = np.concatenate((left_hand_positions, left_hand_axisangles), axis=-1)
+            right_eepose_2d = np.concatenate((right_hand_positions, right_hand_axisangles), axis=-1)
+
+            # 使用 np.newaxis 恢复时间维度，将其从 (bs, 6) 变为 (bs, 1, 6)
+            obs_copy["state.left_arm"] = left_eepose_2d[:, np.newaxis, :]
+            obs_copy["state.right_arm"] = right_eepose_2d[:, np.newaxis, :]
+            
 
         # Apply transforms
         normalized_input = self.apply_transforms(obs_copy)
@@ -240,9 +269,73 @@ class Gr00tPolicy(BasePolicy):
         # for key , value in unnormalized_action.items():
         #     print(f"Action: {key}: {value.shape}")
         # print(" --- End of Debug Info --- \n")
+        
+        """
+        Action: action.left_arm: (5, 16, 7)
+        Action: action.right_arm: (5, 16, 7)
+        Action: action.left_hand: (5, 16, 6)
+        Action: action.right_hand: (5, 16, 6)
+        Action: action.waist: (5, 16, 3)
+        """
 
         if not is_batch:
             unnormalized_action = squeeze_dict_values(unnormalized_action)
+
+        if self.use_eepose:
+            # 从模型输出的6-DoF EE Pose动作中提取 pos 和 axis-angle
+            pred_left_eepose_seq = unnormalized_action["action.left_arm"]
+            pred_right_eepose_seq = unnormalized_action["action.right_arm"]
+            
+            batch_size, horizon, _ = pred_left_eepose_seq.shape
+            
+            # 初始化用于存储IK结果的数组
+            q_left_arm_seq = np.zeros((batch_size, horizon, 7)) # 目标是7-DoF
+            q_right_arm_seq = np.zeros((batch_size, horizon, 7)) # 目标是7-DoF
+
+            # 使用输入时的原始7-DoF手臂状态作为第一个时间步的IK初始猜测
+            # 形状从 (B, 1, 7) 变为 (B, 7)
+            q_init_left = left_arm_state[:, -1, :] if left_arm_state is not None else None
+            q_init_right = right_arm_state[:, -1, :] if right_arm_state is not None else None
+
+            # 遍历动作序列的每一个时间步 (从 0 到 15)
+            for t in range(horizon):
+                # 提取当前时间步 t 的EE Pose动作，形状为 (B, 6)
+                left_eepose_t = pred_left_eepose_seq[:, t, :]
+                right_eepose_t = pred_right_eepose_seq[:, t, :]
+                print(f"Time step {t}: Left EE Pose shape: {left_eepose_t.shape}, Right EE Pose shape: {right_eepose_t.shape}")
+
+                # 将EE Pose分解为位置和轴角
+                left_hand_pos = left_eepose_t[:, :3]
+                left_hand_axisangle = left_eepose_t[:, 3:6]
+                right_hand_pos = right_eepose_t[:, :3]
+                right_hand_axisangle = right_eepose_t[:, 3:6]
+
+                # 执行IK计算，输入是 (B, 3)，输出是 (B, 7)
+                q_left_arm_t, q_right_arm_t = self.body_retargeter.inverse_kinematics_from_camera_axisangle(
+                    left_hand_pos=left_hand_pos,
+                    left_hand_axisangle=left_hand_axisangle,
+                    right_hand_pos=right_hand_pos,
+                    right_hand_axisangle=right_hand_axisangle,
+                    current_action_vector=full_44dof_vector,
+                    q_init_left=q_init_left,
+                    q_init_right=q_init_right
+                )
+
+                # 将计算出的关节角存储到结果序列中
+                if q_left_arm_t is not None:
+                    q_left_arm_seq[:, t, :] = q_left_arm_t
+                if q_right_arm_t is not None:
+                    q_right_arm_seq[:, t, :] = q_right_arm_t
+                
+                # 使用当前步的IK解作为下一步的初始猜测，以保证动作的连续性
+                q_init_left = q_left_arm_t
+                q_init_right = q_right_arm_t
+
+            # 将完整的关节角序列更新回 unnormalized_action 字典
+            unnormalized_action["action.left_arm"] = q_left_arm_seq
+            unnormalized_action["action.right_arm"] = q_right_arm_seq
+
+
         return unnormalized_action
 
     # Gr00t policy inference
@@ -370,8 +463,69 @@ class Gr00tPolicy(BasePolicy):
             # And the step is positive
             assert (delta_indices[1] - delta_indices[0]) > 0, f"{delta_indices=}"
 
+    # 组成44DOF向量的辅助函数
+        # 组成44DOF向量的辅助函数
+    @staticmethod
+    def _build_full_44dof_vector(obs_dict):
+        """
+        从包含批处理数据的观测字典中构建一个 (batch_size, 44) 的完整状态向量。
+        
+        Args:
+            obs_dict (Dict[str, np.ndarray]): 观测字典，其中 state 的形状为 (B, T, D)。
+                                              B 是批次大小 (环境数量), T 是时间步, D 是特征维度。
+
+        Returns:
+            np.ndarray: 形状为 (B, 44) 的状态向量。
+        """
+        # 定义44-DoF向量中每个部分的起始和结束索引
+        layout_44dof = {
+            "left_arm": (0, 7), "left_hand": (7, 13), "left_leg": (13, 19),
+            "neck": (19, 22), "right_arm": (22, 29), "right_hand": (29, 35),
+            "right_leg": (35, 41), "waist": (41, 44),
+        }
+
+        # 从任意一个存在的状态键确定批次大小
+        batch_size = 0
+        for key in obs_dict:
+            if key.startswith("state."):
+                batch_size = obs_dict[key].shape[0]
+                break
+        
+        if batch_size == 0:
+            # 如果没有找到任何 state key，无法确定批次大小，返回空数组或抛出错误
+            # 这里我们假设至少会有一个 state key
+            # 如果可能完全没有state，则需要根据具体情况处理
+            # 例如，可以尝试从 "video" key 获取 batch_size
+            if "video.ego_view" in obs_dict:
+                 batch_size = obs_dict["video.ego_view"].shape[0]
+            else: # 默认返回一个 (1, 44) 的零向量
+                return np.zeros((1, 44), dtype=np.float64)
+
+
+        # 初始化一个 (batch_size, 44) 的零矩阵
+        full_vector = np.zeros((batch_size, 44), dtype=np.float64)
+
+        # 遍历布局，填充 full_vector
+        for part_name, (start, end) in layout_44dof.items():
+            obs_key = f"state.{part_name}"
+            
+            if obs_key in obs_dict:
+                # 提取数据，形状为 (B, T, D)
+                data = np.asarray(obs_dict[obs_key])
+                
+                # 我们只关心最后一个时间步的数据，其形状为 (B, D)
+                last_time_step_data = data[:, -1, :]
+                
+                # 将数据填充到 full_vector 的正确位置
+                full_vector[:, start:end] = last_time_step_data
+            # 如果 obs_key 不在字典中，则该部分将保持为零，符合要求
+
+        return full_vector
+    
 
 #######################################################################################################
+
+
 
 
 # Helper functions

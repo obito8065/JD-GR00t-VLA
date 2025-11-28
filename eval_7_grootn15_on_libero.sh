@@ -40,7 +40,7 @@ else
 fi
 echo "Using MODEL_PATH: $MODEL_PATH"
 
-python scripts/groot_eval_libero.py \
+python ../scripts/groot_eval_libero.py \
 --server \
 --model_path $MODEL_PATH \
 --embodiment-tag new_embodiment \

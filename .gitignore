@@ -16,6 +16,13 @@ outputs_libero_zl/
 outputs_qwen/
 outputs_robocasa/
 outputs_robocasa_zl/
+outputs_pretrain/
+outputs_robocasa_cameraframe/
+outputs_robocasa_multitask_fewshot/
+outputs_robocasa-preceiver/
+output_robocasa_checkpoints/
+outputs_robocasa-perceiver/
+
 gr00t/checkpoint/
 
 

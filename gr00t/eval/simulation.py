@@ -34,6 +34,7 @@ from gr00t.eval.wrappers.video_recording_wrapper import (
     VideoRecordingWrapper,
 )
 from gr00t.model.policy import BasePolicy
+# from gr00t.eval.gr1_pos_transform import BodyRetargeter
 
 # from gymnasium.envs.registration import registry
 
@@ -77,6 +78,8 @@ class SimulationConfig:
     multistep: MultiStepConfig = field(default_factory=MultiStepConfig)
 
 
+
+
 class SimulationInferenceClient(BaseInferenceClient, BasePolicy):
     """Client for running simulations and communicating with the inference server."""
 
@@ -84,6 +87,7 @@ class SimulationInferenceClient(BaseInferenceClient, BasePolicy):
         """Initialize the simulation client with server connection details."""
         super().__init__(host=host, port=port)
         self.env = None
+
 
     def get_action(self, observations: Dict[str, Any]) -> Dict[str, Any]:
         """Get action from the inference server based on observations."""
@@ -119,6 +123,12 @@ class SimulationInferenceClient(BaseInferenceClient, BasePolicy):
         print(
             f"Running {config.n_episodes} episodes for {config.env_name} with {config.n_envs} environments"
         )
+        # if use_eepose:
+        #     eepose_config = EEPoseConfig()
+        #     retarget = BodyRetargeter(urdf_path=eepose_config.urdf_path, camera_intrinsics=eepose_config.camera_intrinsics)
+        #     print("EEPose transformation enabled for GR1.")
+        #     pass
+
         # Set up the environment
         self.env = self.setup_environment(config)
         # Initialize tracking variables
@@ -130,6 +140,12 @@ class SimulationInferenceClient(BaseInferenceClient, BasePolicy):
         episode_successes = []
         # Initial environment reset
         obs, _ = self.env.reset()
+
+       
+        # if use_eepose:
+        #     action_vector = np.concatenate(obs["state.left_arm"][0], axis=0)
+
+
         # Main simulation loop
         while completed_episodes < config.n_episodes:
             # Process observations and get actions from the server

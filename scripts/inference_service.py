@@ -69,6 +69,9 @@ class ArgsConfig:
     backbone_type: str = None
     """VLM backbone. [eagle, qwen2_5_vl]"""
 
+    use_eepose: bool = False
+    """Whether to use EEPose for input and output."""
+
 
 #####################################################################################
 
@@ -99,6 +102,7 @@ def main(args: ArgsConfig):
             embodiment_tag=args.embodiment_tag,
             denoising_steps=args.denoising_steps,
             backbone_type=args.backbone_type,
+            use_eepose=args.use_eepose,
         )
 
         # Start the server
